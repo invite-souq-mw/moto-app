@@ -152,6 +152,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             b.recycle()
             cockpit.cockpitBmp = BitmapFactory.decodeStream(context.assets.open("cockpit.png"))
             cockpit.backdropBmp = BitmapFactory.decodeStream(context.assets.open("backdrop.jpg"))
+            garage.garageBmp = BitmapFactory.decodeStream(context.assets.open("garage.jpg"))
         } catch (e: Throwable) { }
     }
 
@@ -708,6 +709,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
     }
 
     private val doneButtons = ArrayList<RectF>()
+    private var garageDragY = -1f
 
     /* ================= اللمس ================= */
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -745,6 +747,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
                         if (helpBack.contains(px, py)) { screen = Screen.HOME; return true }
                     }
                     Screen.GARAGE -> {
+                        garageDragY = py
                         if (garage.onTouch(px, py, W, H)) return true
                         screen = Screen.HOME
                         return true
@@ -767,6 +770,11 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
                 }
             }
             MotionEvent.ACTION_MOVE -> {
+                if (screen == Screen.GARAGE && garageDragY >= 0f) {
+                    val py = e.getY(0)
+                    garage.onScroll(py - garageDragY)
+                    garageDragY = py
+                }
                 for (i in 0 until e.pointerCount) {
                     val id = e.getPointerId(i)
                     val px = e.getX(i); val py = e.getY(i)
@@ -783,6 +791,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+                garageDragY = -1f
                 val idx = e.actionIndex
                 val id = e.getPointerId(idx)
                 if (id == clutchPointer) clutchPointer = -1
