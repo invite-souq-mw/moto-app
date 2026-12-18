@@ -334,7 +334,7 @@ class Garage(private val density: Float) {
         c.drawPath(path, p)
 
         // الكشاف
-        p.shader = RadialGradient(X(0.56f) - s * 0.02f, Y(0.70f) - s * 0.02f, 0f,
+        p.shader = RadialGradient(X(0.56f) - s * 0.02f, Y(0.70f) - s * 0.02f, max(1f, s * 0.095f),
             intArrayOf(0xFFEEF3F8.toInt(), 0xFF9AA3AC.toInt(), 0xFF3C434A.toInt()),
             floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
         c.drawCircle(X(0.56f), Y(0.70f), s * 0.095f, p)
