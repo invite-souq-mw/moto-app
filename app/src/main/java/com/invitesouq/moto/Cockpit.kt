@@ -476,8 +476,15 @@ class Cockpit(private val density: Float) {
             if (off < 0) off += drawW
             var x = -off
             val baseY = hz + 2f
+            val topY = baseY - drawH
+            // سما حقيقية: نمدّ أول صفوف الصورة لفوق عشان مفيش خط فاصل
+            if (topY > 0f) {
+                val srcTop = android.graphics.Rect(0, 0, bmp.width, max(1, (bmp.height * 0.06f).toInt()))
+                rf.set(0f, 0f, w.toFloat(), topY + 2f)
+                c.drawBitmap(bmp, srcTop, rf, filterPaint)
+            }
             while (x < w) {
-                rf.set(x, baseY - drawH, x + drawW, baseY)
+                rf.set(x, topY, x + drawW, baseY)
                 c.drawBitmap(bmp, null, rf, filterPaint)
                 x += drawW - 2f
             }

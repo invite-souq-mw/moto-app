@@ -452,7 +452,10 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         // الطريق (سوفتوير)
         val b = bmp
         if (b != null) {
-            world.render(pix, rw, rh, view)
+            // المخزن أصغر من الشاشة: لازم الأفق والعدسة بنفس مقياسه
+            val sc = rh / Hf
+            val wview = view.copy(focal = view.focal * sc, horizon = view.horizon * sc)
+            world.render(pix, rw, rh, wview)
             b.setPixels(pix, 0, rw, 0, 0, rw, rh)
         }
 
