@@ -29,7 +29,7 @@ class Cockpit(private val density: Float) {
     private val rf = RectF()
     private val filterPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    private val hazeR = 198f; private val hazeG = 196f; private val hazeB = 186f
+    private val hazeR = 150f; private val hazeG = 146f; private val hazeB = 142f
     private fun haze(cr: Float, cg: Float, cb: Float, f: Float): Int {
         val t = min(1f, max(0f, f))
         return Color.rgb(
@@ -413,27 +413,6 @@ class Cockpit(private val density: Float) {
             rf.set(left, top, left + dstW, top + dstH)
             c.drawBitmap(bmp, null, rf, filterPaint)
 
-            // شاشة العدادات (على شاشة الموتوسيكل نفسها في الصورة)
-            val sx = left + dstW * 0.545f
-            val sy = top + dstH * 0.115f
-            val sw = dstW * 0.125f
-            val sh = dstH * 0.085f
-            p.color = Color.argb(235, 6, 10, 14)
-            rf.set(sx - sw / 2f, sy - sh / 2f, sx + sw / 2f, sy + sh / 2f)
-            c.drawRoundRect(rf, sw * 0.12f, sw * 0.12f, p)
-            p.color = 0xFFBFE9FF.toInt()
-            p.textSize = sh * 0.62f
-            p.textAlign = Paint.Align.CENTER
-            p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
-            c.drawText(Math.round(s.speedKmh).toString().let { Fmt.num(it.toInt()) }, sx, sy + sh * 0.18f, p)
-            // شريط اللفات
-            val bw2 = sw * 0.82f
-            val bx2 = sx - bw2 / 2f
-            val by2 = sy + sh * 0.42f
-            p.color = Color.argb(200, 20, 30, 36)
-            c.drawRect(bx2, by2, bx2 + bw2, by2 + sh * 0.14f, p)
-            p.color = if (s.rpm > 8200f) 0xFFFF5A3C.toInt() else 0xFF58E0A8.toInt()
-            c.drawRect(bx2, by2, bx2 + bw2 * min(1f, s.rpm / 10000f), by2 + sh * 0.14f, p)
         }
         c.restore()
     }
@@ -484,26 +463,30 @@ class Cockpit(private val density: Float) {
         val hz = v.horizon
         c.save()
         c.clipRect(0f, 0f, w.toFloat(), hz + 2f)
+        // سما حقيقية فوق المدينة
+        p.shader = LinearGradient(0f, 0f, 0f, hz,
+            intArrayOf(Color.rgb(150, 172, 195), Color.rgb(163, 180, 195), Color.rgb(150, 147, 145)),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), hz + 2f, p)
+        p.shader = null
         if (bmp != null) {
-            val drawH = hz + 6f
-            val drawW = drawH * bmp.width / bmp.height.toFloat()
-            var off = (v.posX * 22f + v.heading * 1500f) % drawW
+            val drawW = w * 1.55f
+            val drawH = drawW * bmp.height / bmp.width.toFloat()
+            var off = (v.posX * 26f + v.heading * 900f) % drawW
             if (off < 0) off += drawW
             var x = -off
+            val baseY = hz + 2f
             while (x < w) {
-                rf.set(x, hz + 6f - drawH, x + drawW, hz + 6f)
+                rf.set(x, baseY - drawH, x + drawW, baseY)
                 c.drawBitmap(bmp, null, rf, filterPaint)
-                x += drawW - 1f
+                x += drawW - 2f
             }
-            // ضباب خفيف عند خط الأفق
-            p.shader = LinearGradient(0f, hz - h * 0.06f, 0f, hz,
-                intArrayOf(Color.argb(0, 200, 196, 186), Color.argb(70, 200, 196, 186)),
+            // ضباب لوني عند خط الأفق بس (مش أبيض)
+            p.shader = LinearGradient(0f, hz - drawH * 0.30f, 0f, hz + 2f,
+                intArrayOf(Color.argb(0, 150, 146, 142), Color.argb(120, 146, 132, 118)),
                 floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-            c.drawRect(0f, hz - h * 0.06f, w.toFloat(), hz, p)
+            c.drawRect(0f, hz - drawH * 0.30f, w.toFloat(), hz + 2f, p)
             p.shader = null
-        } else {
-            p.color = 0xFFB9B7AE.toInt()
-            c.drawRect(0f, 0f, w.toFloat(), hz, p)
         }
         c.restore()
         drawPoles(c, w, h, v, travel)

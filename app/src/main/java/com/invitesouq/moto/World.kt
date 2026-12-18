@@ -75,13 +75,13 @@ class World {
             val z = if (dy <= 0.6f) 900f else f * v.camH / dy
             val row = y * w
             if (z > 420f) {
-                val col = argb(0.815f, 0.795f, 0.735f)
+                val col = argb(0.565f, 0.510f, 0.450f)
                 for (x in 0 until w) dst[row + x] = col
                 continue
             }
             val xScale = z / f
             val mpp = z / f
-            val fog = min(0.985f, 1f - exp((-z * 0.0072f).toDouble()).toFloat())
+            val fog = min(0.94f, 1f - exp((-z * 0.0052f).toDouble()).toFloat())
             val fR = 0.815f; val fG = 0.795f; val fB = 0.735f
             val wgt = max(0.010f, 1.1f * mpp)
             val zw = z + v.travel
