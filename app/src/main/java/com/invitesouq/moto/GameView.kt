@@ -543,8 +543,8 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         val d = resources.displayMetrics.density
         val Wf = W.toFloat(); val Hf = H.toFloat()
         val cx = if (left) d * 15f else Wf - d * 15f
-        val top = Hf * 0.415f
-        val bot = Hf * 0.735f
+        val top = Hf * 0.445f
+        val bot = Hf * 0.690f
         val span = bot - top
         p.color = Color.argb(90, 232, 240, 248)
         rf.set(cx - d * 1.2f, top, cx + d * 1.2f, bot)
@@ -554,13 +554,13 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         rf.set(cx - d * 1.6f, ky, cx + d * 1.6f, bot)
         c.drawRoundRect(rf, d * 1.6f, d * 1.6f, p)
         p.color = Color.argb(60, 0, 0, 0)
-        c.drawCircle(cx, ky + d * 1.5f, d * 15f, p)
+        c.drawCircle(cx, ky + d * 1.2f, d * 11f, p)
         p.color = 0xFFF2F6FA.toInt()
-        c.drawCircle(cx, ky, d * 13.5f, p)
+        c.drawCircle(cx, ky, d * 10f, p)
         p.color = Color.argb(255, 150, 162, 176)
         p.style = Paint.Style.STROKE
         p.strokeWidth = d * 1.2f
-        c.drawCircle(cx, ky, d * 13.5f, p)
+        c.drawCircle(cx, ky, d * 10f, p)
         p.style = Paint.Style.FILL
         c.save()
         c.rotate(if (left) 90f else -90f, cx, bot + d * 26f)

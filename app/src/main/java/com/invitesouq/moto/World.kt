@@ -120,7 +120,7 @@ class World {
                     r = lerp(r, 0.84f, mark); g = lerp(g, 0.84f, mark); b = lerp(b, 0.80f, mark)
                 }
                 // لمعة قريبة من الأفق
-                val sheen = Math.pow(max(0f, 1f - z / 90f).toDouble(), 4.0).toFloat() * 0.10f
+                val sheen = Math.pow(max(0f, 1f - z / 90f).toDouble(), 4.0).toFloat() * 0.05f
                 r = lerp(r, 0.72f, sheen); g = lerp(g, 0.70f, sheen); b = lerp(b, 0.64f, sheen)
 
                 r = lerp(r, fR, fog); g = lerp(g, fG, fog); b = lerp(b, fB, fog)

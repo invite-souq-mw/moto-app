@@ -86,7 +86,7 @@ class Cockpit(private val density: Float) {
         }
         // شريط ضباب عند الأفق
         p.shader = LinearGradient(0f, horizon - h * 0.09f, 0f, horizon + h * 0.02f,
-            intArrayOf(Color.argb(0, 206, 203, 192), Color.argb(140, 206, 203, 192), Color.argb(215, 206, 203, 192)),
+            intArrayOf(Color.argb(0, 206, 203, 192), Color.argb(70, 206, 203, 192), Color.argb(120, 206, 203, 192)),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, horizon - h * 0.09f, w.toFloat(), horizon + h * 0.02f, p)
         p.shader = null
@@ -350,11 +350,16 @@ class Cockpit(private val density: Float) {
         c.rotate(Math.toDegrees(tilt.toDouble()).toFloat())
         rf.set(-rx, -ry, rx, ry)
         p.shader = LinearGradient(-rx, -ry, rx, ry,
-            intArrayOf(0xFF3A4249.toInt(), 0xFF0C0F12.toInt(), 0xFF262D34.toInt(),
-                0xFF0A0D10.toInt(), 0xFF333B43.toInt()),
+            intArrayOf(0xFF1A2026.toInt(), 0xFF06080A.toInt(), 0xFF14191E.toInt(),
+                0xFF05070A.toInt(), 0xFF1E252B.toInt()),
             floatArrayOf(0f, 0.28f, 0.55f, 0.8f, 1f), Shader.TileMode.CLAMP)
         c.drawRoundRect(rf, ry * 0.85f, ry * 0.85f, p)
         p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = max(1f, ry * 0.10f)
+        p.color = Color.argb(120, 210, 222, 234)
+        c.drawRoundRect(rf, ry * 0.85f, ry * 0.85f, p)
+        p.style = Paint.Style.FILL
         // الزجاج
         c.save()
         rf.set(-rx * 0.86f, -ry * 0.78f, rx * 0.86f, ry * 0.78f)

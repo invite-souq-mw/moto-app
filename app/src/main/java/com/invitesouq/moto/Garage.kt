@@ -100,8 +100,9 @@ class Garage(private val density: Float) {
     private fun dp(v: Float) = v * density
 
     private fun geom(): FloatArray {
-        val s = max(1f, min(w * 0.46f, h * 0.26f))
-        return floatArrayOf(s, w * 0.5f, h * 0.50f + s * 0.30f)
+        val s = max(1f, min(w * 0.56f, h * 0.30f))
+        val cy = if (panelOpen) h * 0.40f + s * 0.30f else h * 0.48f + s * 0.30f
+        return floatArrayOf(s, w * 0.5f, cy)
     }
 
     private fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, align: Paint.Align = Paint.Align.RIGHT, bold: Boolean = false) {
@@ -119,7 +120,7 @@ class Garage(private val density: Float) {
         val Wf = w.toFloat(); val Hf = h.toFloat()
         // حيطة الورشة
         p.shader = RadialGradient(Wf * 0.5f, Hf * 0.18f, max(1f, Hf * 0.10f),
-            intArrayOf(0xFF2A2620.toInt(), 0xFF16181C.toInt(), 0xFF08090B.toInt()),
+            intArrayOf(0xFF4A4238.toInt(), 0xFF23262B.toInt(), 0xFF0C0E11.toInt()),
             floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, Wf, Hf, p)
         p.shader = null
