@@ -124,7 +124,7 @@ class Garage(private val density: Float) {
         w = width; h = height
         t = timeMs / 1000f
         val Wf = w.toFloat(); val Hf = h.toFloat()
-        photoH = Hf * 0.46f
+        photoH = Hf * 0.50f
 
         p.color = 0xFF0A0C10.toInt()
         c.drawRect(0f, 0f, Wf, Hf, p)
@@ -154,7 +154,7 @@ class Garage(private val density: Float) {
         p.color = Color.argb(120, 6, 8, 11)
         c.drawRect(0f, 0f, Wf, dp(46f), p)
         text(c, "الورشة", Wf - dp(16f), dp(30f), dp(19f), 0xFFF2F6FA.toInt(), Paint.Align.RIGHT, true)
-        text(c, Fmt.num(fixed.size) + "/٥ اتصلّحوا", dp(16f), dp(30f), dp(13f), 0xFFAEB9C6.toInt(), Paint.Align.LEFT)
+        text(c, Fmt.num(fixed.size) + "/٥ اتصلّحوا", Wf * 0.5f, dp(30f), dp(13f), 0xFFAEB9C6.toInt(), Paint.Align.CENTER)
 
         rowZones.clear()
         val top = photoH + dp(8f)
@@ -182,7 +182,7 @@ class Garage(private val density: Float) {
             text(c, (if (done) "✓ " else "") + jobs[i].title, Wf - dp(26f), yy + dp(25f), dp(14.5f),
                 if (done) 0xFF56DCA8.toInt() else 0xFFEDF3FA.toInt(), Paint.Align.RIGHT, true)
             text(c, jobs[i].sub, Wf - dp(26f), yy + dp(45f), dp(11f), 0xFF93A0B0.toInt(), Paint.Align.RIGHT)
-            text(c, if (done) "خلص" else "ابدأ ›", dp(26f), yy + dp(36f), dp(13f),
+            text(c, if (done) "خلص" else "ابدأ", dp(26f), yy + dp(36f), dp(13f),
                 if (done) 0xFF2E7F63.toInt() else 0xFFFF8B45.toInt(), Paint.Align.LEFT, true)
             rowZones.add(Pair(RectF(dp(14f), yy, Wf - dp(14f), yy + rowH), i))
         }
@@ -200,7 +200,7 @@ class Garage(private val density: Float) {
     private fun drawPanel(c: Canvas, Wf: Float, Hf: Float) {
         val job = jobs[activeJob]
         val done = fixed.contains(job.id)
-        p.color = 0xFC07090C.toInt()
+        p.color = 0xFF07090C.toInt()
         c.drawRect(0f, 0f, Wf, Hf, p)
 
         panelZones.clear()
