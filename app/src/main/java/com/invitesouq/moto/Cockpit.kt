@@ -174,15 +174,6 @@ class Cockpit(private val density: Float) {
                     path.lineTo(x - s * 0.28f * it.side, y - th)
                     path.lineTo(x - s * 1.6f * it.side, y - th * 1.02f)
                     c.drawPath(path, p)
-                    if (z < 110f) {
-                        val lx = x - s * 1.6f * it.side
-                        val ly = y - th * 1.02f
-                        p.shader = RadialGradient(lx, ly, max(1f, s * 1.1f),
-                            intArrayOf(Color.argb((110 * (1 - fog)).toInt(), 255, 214, 150), Color.argb(0, 255, 214, 150)),
-                            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-                        c.drawCircle(lx, ly, s * 1.1f, p)
-                        p.shader = null
-                    }
                     p.style = Paint.Style.FILL
                 }
                 else -> {
