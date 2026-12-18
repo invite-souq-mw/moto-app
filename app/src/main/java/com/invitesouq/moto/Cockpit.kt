@@ -430,9 +430,9 @@ class Cockpit(private val density: Float) {
                 c.drawLine(W / 2 + xx * 0.6f, yy, W / 2 + xx, yy - 10f - (i % 4) * 6f, p)
             }
         }
-        p.shader = RadialGradient(W * 0.5f, H * 0.55f, H * 0.62f,
-            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(16, 0, 0, 0), Color.argb(80, 0, 0, 0)),
-            floatArrayOf(0f, 0.60f, 1f), Shader.TileMode.CLAMP)
+        p.shader = RadialGradient(W * 0.5f, H * 0.62f, H * 0.78f,
+            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(10, 0, 0, 0), Color.argb(46, 0, 0, 0)),
+            floatArrayOf(0f, 0.65f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, W, H, p)
         p.shader = null
     }
@@ -485,10 +485,10 @@ class Cockpit(private val density: Float) {
                 x += drawW - 2f
             }
             // ندوب سما الصورة في التدرّج عشان مفيش خط فاصل
-            p.shader = LinearGradient(0f, topY, 0f, topY + drawH * 0.55f,
-                intArrayOf(skyHorizon, Color.argb(0, 150, 147, 145)),
-                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-            c.drawRect(0f, topY, w.toFloat(), topY + drawH * 0.55f, p)
+            p.shader = LinearGradient(0f, topY, 0f, topY + drawH * 0.85f,
+                intArrayOf(skyHorizon, Color.argb(150, 150, 147, 145), Color.argb(0, 150, 147, 145)),
+                floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
+            c.drawRect(0f, topY, w.toFloat(), topY + drawH * 0.85f, p)
             p.shader = null
         }
         c.restore()
