@@ -189,7 +189,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             timeMs = SystemClock.elapsedRealtime()
             try { update(dt) } catch (e: Throwable) { android.util.Log.e("MOTO", "update: " + android.util.Log.getStackTraceString(e)) }
             val holder = holder
-            if (holder.surface?.isValid == true) {
+            if (holder.surface?.isValid == true && W > 0 && H > 0) {
                 var c: Canvas? = null
                 try {
                     c = holder.lockCanvas()
@@ -542,34 +542,30 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
     private fun drawLever(c: Canvas, left: Boolean, v: Float, label: String, color: Int) {
         val d = resources.displayMetrics.density
         val Wf = W.toFloat(); val Hf = H.toFloat()
-        val barW = d * 34f
-        val x0 = if (left) d * 5f else Wf - d * 5f - barW
-        val top = Hf * 0.40f
+        val cx = if (left) d * 15f else Wf - d * 15f
+        val top = Hf * 0.415f
         val bot = Hf * 0.735f
-        rf.set(x0, top, x0 + barW, bot)
-        p.color = Color.argb(115, 10, 14, 20)
-        c.drawRoundRect(rf, barW / 2f, barW / 2f, p)
+        val span = bot - top
+        p.color = Color.argb(90, 232, 240, 248)
+        rf.set(cx - d * 1.2f, top, cx + d * 1.2f, bot)
+        c.drawRoundRect(rf, d * 1.2f, d * 1.2f, p)
+        val ky = bot - span * v
+        p.color = Color.argb(200, Color.red(color), Color.green(color), Color.blue(color))
+        rf.set(cx - d * 1.6f, ky, cx + d * 1.6f, bot)
+        c.drawRoundRect(rf, d * 1.6f, d * 1.6f, p)
+        p.color = Color.argb(60, 0, 0, 0)
+        c.drawCircle(cx, ky + d * 1.5f, d * 15f, p)
+        p.color = 0xFFF2F6FA.toInt()
+        c.drawCircle(cx, ky, d * 13.5f, p)
+        p.color = Color.argb(255, 150, 162, 176)
         p.style = Paint.Style.STROKE
         p.strokeWidth = d * 1.2f
-        p.color = Color.argb(150, 74, 88, 106)
-        c.drawRoundRect(rf, barW / 2f, barW / 2f, p)
+        c.drawCircle(cx, ky, d * 13.5f, p)
         p.style = Paint.Style.FILL
-        val inner = bot - top - d * 18f
-        val hFill = inner * v
-        p.color = Color.argb(130, Color.red(color), Color.green(color), Color.blue(color))
-        rf.set(x0 + d * 3f, bot - d * 6f - hFill, x0 + barW - d * 3f, bot - d * 6f)
-        val rr = (barW - d * 6f) / 2f
-        c.drawRoundRect(rf, rr, rr, p)
-        val ky = bot - d * 9f - inner * v
-        p.color = 0xFFE9EEF4.toInt()
-        rf.set(x0 - d * 3f, ky - d * 9f, x0 + barW + d * 3f, ky + d * 9f)
-        c.drawRoundRect(rf, d * 9f, d * 9f, p)
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = d * 0.8f
-        p.color = Color.argb(120, 90, 104, 120)
-        c.drawRoundRect(rf, d * 9f, d * 9f, p)
-        p.style = Paint.Style.FILL
-        text(c, label, x0 + barW / 2f, top - d * 9f, d * 10.5f, 0xFFAAB6C5.toInt(), Paint.Align.CENTER)
+        c.save()
+        c.rotate(if (left) 90f else -90f, cx, bot + d * 26f)
+        text(c, label, cx, bot + d * 30f, d * 10.5f, 0xFF9FAAB8.toInt(), Paint.Align.CENTER)
+        c.restore()
     }
 
     private fun drawControls(c: Canvas) {

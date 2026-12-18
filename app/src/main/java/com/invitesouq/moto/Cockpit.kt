@@ -337,8 +337,8 @@ class Cockpit(private val density: Float) {
         c.drawCircle(cx, cy, r * 0.095f, p)
         p.shader = null
 
-        p.color = Color.argb(215, 150, 162, 174)
-        p.textSize = r * 0.24f
+        p.color = Color.argb(200, 150, 162, 174)
+        p.textSize = r * 0.20f
         p.textAlign = Paint.Align.CENTER
         c.drawText(label, cx, cy + r * 0.52f - (p.descent() + p.ascent()) / 2f, p)
         // انعكاس الزجاج
@@ -369,7 +369,7 @@ class Cockpit(private val density: Float) {
         rf.set(-rx * 0.86f, -ry * 0.78f, rx * 0.86f, ry * 0.78f)
         c.clipRect(rf)
         p.shader = LinearGradient(0f, -ry, 0f, ry * 0.25f,
-            intArrayOf(0xFF8FA0B0.toInt(), 0xFFCFCDC2.toInt()), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(0xFFA9BACB.toInt(), 0xFFE0DCD0.toInt()), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(-rx, -ry, rx, ry, p)
         p.shader = null
         p.color = 0xFF3D3D3B.toInt()
@@ -424,7 +424,7 @@ class Cockpit(private val density: Float) {
         c.save()
         c.clipPath(path)
         p.shader = LinearGradient(0f, tankTop, 0f, tankTop + H * 0.10f,
-            intArrayOf(Color.argb(50, 176, 196, 214), Color.argb(0, 150, 168, 186)),
+            intArrayOf(Color.argb(30, 176, 196, 214), Color.argb(0, 150, 168, 186)),
             floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, tankTop, W, tankTop + H * 0.12f, p)
         p.shader = LinearGradient(W * 0.22f, tankTop, W * 0.62f, H,
@@ -524,17 +524,17 @@ class Cockpit(private val density: Float) {
 
         // المرايات
         darkTube(c, floatArrayOf(
-            W * 0.155f, barY - H * 0.004f,
-            W * 0.130f, barY - H * 0.055f,
-            W * 0.108f, barY - H * 0.098f
+            W * 0.150f, barY - H * 0.004f,
+            W * 0.125f, barY - H * 0.075f,
+            W * 0.100f, barY - H * 0.130f
         ), max(2f, H * 0.0055f))
         darkTube(c, floatArrayOf(
-            W * 0.845f, barY - H * 0.004f,
-            W * 0.870f, barY - H * 0.055f,
-            W * 0.892f, barY - H * 0.098f
+            W * 0.850f, barY - H * 0.004f,
+            W * 0.875f, barY - H * 0.075f,
+            W * 0.900f, barY - H * 0.130f
         ), max(2f, H * 0.0055f))
-        drawMirror(c, W * 0.105f, barY - H * 0.128f, W * 0.100f, H * 0.038f, 0.12f, s.travel)
-        drawMirror(c, W * 0.895f, barY - H * 0.128f, W * 0.100f, H * 0.038f, -0.12f, s.travel)
+        drawMirror(c, W * 0.098f, barY - H * 0.160f, W * 0.088f, H * 0.030f, 0.14f, s.travel)
+        drawMirror(c, W * 0.902f, barY - H * 0.160f, W * 0.088f, H * 0.030f, -0.14f, s.travel)
 
         c.restore()
     }

@@ -113,11 +113,12 @@ class Garage(private val density: Float) {
     }
 
     fun draw(c: Canvas, width: Int, height: Int, timeMs: Long) {
+        if (width < 10 || height < 10) return
         w = width; h = height
         t = timeMs / 1000f
         val Wf = w.toFloat(); val Hf = h.toFloat()
         // حيطة الورشة
-        p.shader = RadialGradient(Wf * 0.5f, Hf * 0.18f, Hf * 0.10f,
+        p.shader = RadialGradient(Wf * 0.5f, Hf * 0.18f, max(1f, Hf * 0.10f),
             intArrayOf(0xFF2A2620.toInt(), 0xFF16181C.toInt(), 0xFF08090B.toInt()),
             floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, Wf, Hf, p)
@@ -135,7 +136,7 @@ class Garage(private val density: Float) {
         val lx = Wf * 0.5f; val ly = Hf * 0.07f
         p.color = 0xFF2A2F35.toInt()
         c.drawRect(lx - 1f, 0f, lx + 1f, ly, p)
-        p.shader = RadialGradient(lx, ly, dp(4f),
+        p.shader = RadialGradient(lx, ly, max(1f, dp(4f)),
             intArrayOf(Color.argb(90, 255, 205, 140), Color.argb(0, 255, 190, 120)),
             floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         c.drawCircle(lx, ly, Hf * 0.5f, p)
