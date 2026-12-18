@@ -100,7 +100,7 @@ class Garage(private val density: Float) {
     private fun dp(v: Float) = v * density
 
     private fun geom(): FloatArray {
-        val s = min(w * 0.46f, h * 0.26f)
+        val s = max(1f, min(w * 0.46f, h * 0.26f))
         return floatArrayOf(s, w * 0.5f, h * 0.50f + s * 0.30f)
     }
 
@@ -206,7 +206,7 @@ class Garage(private val density: Float) {
         fun Y(v: Float) = cy - v * s
 
         // ظل
-        p.shader = RadialGradient(cx, cy + s * 0.02f, s * 0.1f,
+        p.shader = RadialGradient(cx, cy + s * 0.02f, max(1f, s * 0.1f),
             intArrayOf(Color.argb(150, 0, 0, 0), Color.argb(0, 0, 0, 0)),
             floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         rf.set(cx - s * 1.15f, cy - s * 0.18f, cx + s * 1.15f, cy + s * 0.22f)

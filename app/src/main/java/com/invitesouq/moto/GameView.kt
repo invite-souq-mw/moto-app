@@ -291,7 +291,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
 
     private fun card(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, top: Int, bottom: Int, stroke: Int) {
         p.style = Paint.Style.FILL
-        p.shader = LinearGradient(x, y, x + w * 0.4f, y + h, top, bottom, Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(x, y, x, y + h, top, bottom, Shader.TileMode.CLAMP)
         rf.set(x, y, x + w, y + h)
         c.drawRoundRect(rf, r, r, p)
         p.shader = null
@@ -430,13 +430,13 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
 
     private fun layoutRide() {
         val Wf = W.toFloat(); val Hf = H.toFloat()
-        clutchZone.set(0f, Hf * 0.42f, Wf * 0.20f, Hf * 0.88f)
-        throttleZone.set(Wf * 0.80f, Hf * 0.42f, Wf, Hf * 0.80f)
-        brakeZone.set(Wf * 0.02f, Hf * 0.90f, Wf * 0.32f, Hf * 0.98f)
-        startZone.set(Wf * 0.36f, Hf * 0.91f, Wf * 0.64f, Hf * 0.97f)
-        upZone.set(Wf * 0.72f, Hf * 0.845f, Wf * 0.98f, Hf * 0.905f)
-        downZone.set(Wf * 0.72f, Hf * 0.915f, Wf * 0.98f, Hf * 0.975f)
-        pauseZone.set(Wf * 0.02f, Hf * 0.022f, Wf * 0.14f, Hf * 0.075f)
+        clutchZone.set(0f, Hf * 0.36f, Wf * 0.20f, Hf * 0.78f)
+        throttleZone.set(Wf * 0.80f, Hf * 0.36f, Wf, Hf * 0.78f)
+        brakeZone.set(Wf * 0.02f, Hf * 0.90f, Wf * 0.30f, Hf * 0.965f)
+        startZone.set(Wf * 0.36f, Hf * 0.905f, Wf * 0.64f, Hf * 0.965f)
+        upZone.set(Wf * 0.74f, Hf * 0.805f, Wf * 0.98f, Hf * 0.865f)
+        downZone.set(Wf * 0.74f, Hf * 0.878f, Wf * 0.98f, Hf * 0.938f)
+        pauseZone.set(Wf * 0.02f, Hf * 0.022f, Wf * 0.13f, Hf * 0.072f)
     }
 
     private fun drawRide(c: Canvas) {
@@ -501,7 +501,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             body = "اطلع الطريق. جرّب الغيارات والفرامل براحتك."
         }
         val bx = Wf * 0.16f
-        val bw = Wf - bx - d * 12f
+        val bw = Wf - bx - d * 84f
         p.color = Color.argb(160, 10, 14, 19)
         rf.set(bx, Hf * 0.022f, bx + bw, Hf * 0.022f + d * 74f)
         c.drawRoundRect(rf, d * 14f, d * 14f, p)
@@ -539,70 +539,61 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         c.drawRoundRect(rf, d * 14f, d * 14f, p)
     }
 
-    private fun drawControls(c: Canvas) {
+    private fun drawLever(c: Canvas, left: Boolean, v: Float, label: String, color: Int) {
         val d = resources.displayMetrics.density
         val Wf = W.toFloat(); val Hf = H.toFloat()
-        // مقبض الدبرياج
-        p.color = Color.argb(150, 14, 18, 24)
-        rf.set(clutchZone.left + d * 6f, clutchZone.top, clutchZone.right - d * 6f, clutchZone.bottom)
-        c.drawRoundRect(rf, d * 22f, d * 22f, p)
+        val barW = d * 34f
+        val x0 = if (left) d * 5f else Wf - d * 5f - barW
+        val top = Hf * 0.40f
+        val bot = Hf * 0.735f
+        rf.set(x0, top, x0 + barW, bot)
+        p.color = Color.argb(115, 10, 14, 20)
+        c.drawRoundRect(rf, barW / 2f, barW / 2f, p)
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.5f
-        p.color = Color.argb(255, 60, 72, 88)
-        c.drawRoundRect(rf, d * 22f, d * 22f, p)
+        p.strokeWidth = d * 1.2f
+        p.color = Color.argb(150, 74, 88, 106)
+        c.drawRoundRect(rf, barW / 2f, barW / 2f, p)
         p.style = Paint.Style.FILL
-        // تعبئة
-        val fillH = (rf.height() - d * 30f) * clutch
-        p.color = Color.argb(110, 255, 122, 47)
-        rf.set(clutchZone.left + d * 10f, clutchZone.bottom - d * 6f - fillH, clutchZone.right - d * 10f, clutchZone.bottom - d * 6f)
-        c.drawRoundRect(rf, d * 14f, d * 14f, p)
-        // المقبض
-        val ky = clutchZone.bottom - d * 20f - (clutchZone.height() - d * 40f) * clutch
+        val inner = bot - top - d * 18f
+        val hFill = inner * v
+        p.color = Color.argb(130, Color.red(color), Color.green(color), Color.blue(color))
+        rf.set(x0 + d * 3f, bot - d * 6f - hFill, x0 + barW - d * 3f, bot - d * 6f)
+        val rr = (barW - d * 6f) / 2f
+        c.drawRoundRect(rf, rr, rr, p)
+        val ky = bot - d * 9f - inner * v
         p.color = 0xFFE9EEF4.toInt()
-        rf.set(clutchZone.left + d * 8f, ky - d * 13f, clutchZone.right - d * 8f, ky + d * 13f)
-        c.drawRoundRect(rf, d * 13f, d * 13f, p)
-        text(c, "دبرياج", clutchZone.centerX(), clutchZone.bottom + d * 16f, d * 11f, 0xFFAAB6C5.toInt(), Paint.Align.CENTER)
-
-        // البنزين
-        p.color = Color.argb(150, 14, 18, 24)
-        rf.set(throttleZone.left + d * 6f, throttleZone.top, throttleZone.right - d * 6f, throttleZone.bottom)
-        c.drawRoundRect(rf, d * 22f, d * 22f, p)
+        rf.set(x0 - d * 3f, ky - d * 9f, x0 + barW + d * 3f, ky + d * 9f)
+        c.drawRoundRect(rf, d * 9f, d * 9f, p)
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.5f
-        p.color = Color.argb(255, 60, 72, 88)
-        c.drawRoundRect(rf, d * 22f, d * 22f, p)
+        p.strokeWidth = d * 0.8f
+        p.color = Color.argb(120, 90, 104, 120)
+        c.drawRoundRect(rf, d * 9f, d * 9f, p)
         p.style = Paint.Style.FILL
-        val tf = (rf.height() - d * 30f) * throttle
-        p.color = Color.argb(105, 56, 214, 160)
-        rf.set(throttleZone.left + d * 10f, throttleZone.bottom - d * 6f - tf, throttleZone.right - d * 10f, throttleZone.bottom - d * 6f)
-        c.drawRoundRect(rf, d * 14f, d * 14f, p)
-        val tky = throttleZone.bottom - d * 20f - (throttleZone.height() - d * 40f) * throttle
-        p.color = 0xFFE9EEF4.toInt()
-        rf.set(throttleZone.left + d * 8f, tky - d * 13f, throttleZone.right - d * 8f, tky + d * 13f)
-        c.drawRoundRect(rf, d * 13f, d * 13f, p)
-        text(c, "بنزين", throttleZone.centerX(), throttleZone.bottom + d * 16f, d * 11f, 0xFFAAB6C5.toInt(), Paint.Align.CENTER)
+        text(c, label, x0 + barW / 2f, top - d * 9f, d * 10.5f, 0xFFAAB6C5.toInt(), Paint.Align.CENTER)
+    }
 
-        // الفرامل
-        card(c, brakeZone.left, brakeZone.top, brakeZone.width(), brakeZone.height(), d * 18f,
-            if (brakePointer >= 0) 0xFFFF7A2F.toInt() else 0xFF1E2630.toInt(),
-            if (brakePointer >= 0) 0xFFC45218.toInt() else 0xFF10141A.toInt(), 0xFF465466.toInt())
+    private fun drawControls(c: Canvas) {
+        val d = resources.displayMetrics.density
+        drawLever(c, true, clutch, "دبرياج", 0xFFFF7A2F.toInt())
+        drawLever(c, false, throttle, "بنزين", 0xFF38D6A0.toInt())
+
+        card(c, brakeZone.left, brakeZone.top, brakeZone.width(), brakeZone.height(), d * 16f,
+            if (brakePointer >= 0) 0xFFFF7A2F.toInt() else 0xFF1B222C.toInt(),
+            if (brakePointer >= 0) 0xFFC45218.toInt() else 0xFF0E1218.toInt(), 0xFF465466.toInt())
         text(c, "فرامل", brakeZone.centerX(), brakeZone.centerY() + d * 5f, d * 14f,
             if (brakePointer >= 0) 0xFF1A0D04.toInt() else 0xFFE8EEF6.toInt(), Paint.Align.CENTER, true)
 
-        // مارش
         card(c, startZone.left, startZone.top, startZone.width(), startZone.height(), d * 16f,
-            if (startPointer >= 0) 0xFF3C4A5C.toInt() else 0xFF1E2630.toInt(),
-            0xFF10141A.toInt(), 0xFF465466.toInt())
+            if (startPointer >= 0) 0xFF3C4A5C.toInt() else 0xFF1B222C.toInt(),
+            0xFF0E1218.toInt(), 0xFF465466.toInt())
         text(c, "مارش", startZone.centerX(), startZone.centerY() + d * 5f, d * 13f, 0xFFCFE6FF.toInt(), Paint.Align.CENTER, true)
 
-        // الغيارات
-        card(c, upZone.left, upZone.top, upZone.width(), upZone.height(), d * 15f, 0xFF1E2630.toInt(), 0xFF10141A.toInt(), 0xFF465466.toInt())
-        text(c, "▲", upZone.centerX(), upZone.centerY() + d * 6f, d * 17f, 0xFFDFE8F2.toInt(), Paint.Align.CENTER, true)
-        card(c, downZone.left, downZone.top, downZone.width(), downZone.height(), d * 15f, 0xFF1E2630.toInt(), 0xFF10141A.toInt(), 0xFF465466.toInt())
-        text(c, "▼", downZone.centerX(), downZone.centerY() + d * 6f, d * 17f, 0xFFDFE8F2.toInt(), Paint.Align.CENTER, true)
-        // النمرة
-        p.color = 0xFF0A0E13.toInt()
-        rf.set(upZone.left + d * 12f, upZone.top - d * 44f, upZone.right - d * 12f, upZone.top - d * 8f)
+        card(c, upZone.left, upZone.top, upZone.width(), upZone.height(), d * 14f, 0xFF1B222C.toInt(), 0xFF0E1218.toInt(), 0xFF465466.toInt())
+        text(c, "▲", upZone.centerX(), upZone.centerY() + d * 6f, d * 16f, 0xFFDFE8F2.toInt(), Paint.Align.CENTER, true)
+        card(c, downZone.left, downZone.top, downZone.width(), downZone.height(), d * 14f, 0xFF1B222C.toInt(), 0xFF0E1218.toInt(), 0xFF465466.toInt())
+        text(c, "▼", downZone.centerX(), downZone.centerY() + d * 6f, d * 16f, 0xFFDFE8F2.toInt(), Paint.Align.CENTER, true)
+        p.color = Color.argb(235, 8, 12, 16)
+        rf.set(upZone.left, upZone.top - d * 46f, upZone.right, upZone.top - d * 8f)
         c.drawRoundRect(rf, d * 10f, d * 10f, p)
         text(c, bike.gearLabel(), rf.centerX(), rf.centerY() + d * 7f, d * 19f,
             if (bike.gear == 0) 0xFF9FD0FF.toInt() else 0xFF9FE9C9.toInt(), Paint.Align.CENTER, true)
@@ -889,6 +880,10 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
     }
 
     fun debugJob(id: String) { garage.openJobById(id) }
+
+    fun debugUnlock(n: Int) {
+        if (n > progress.unlocked) { progress.unlocked = min(lessons.size, n); saveProgress() }
+    }
 
     fun debugSpeed(kmh: Float) {
         bike.speed = kmh / 3.6f

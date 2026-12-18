@@ -494,16 +494,16 @@ class Cockpit(private val density: Float) {
         ), max(2f, H * 0.0058f))
 
         // العدادات
-        val r1 = W * 0.104f
-        val r2 = W * 0.112f
-        drawDial(c, W * 0.395f, H * 0.678f, r1,
+        val r1 = W * 0.082f
+        val r2 = W * 0.090f
+        drawDial(c, W * 0.400f, H * 0.648f, r1,
             s.rpm / 10000f, 10, 2, arrayOf("٠", "٢", "٤", "٦", "٨", "١٠"), "لفة ×١٠٠٠", 0.90f)
-        drawDial(c, W * 0.605f, H * 0.678f, r2,
+        drawDial(c, W * 0.600f, H * 0.648f, r2,
             s.speedKmh / 140f, 14, 2, arrayOf("٠", "٢٠", "٤٠", "٦٠", "٨٠", "١٠٠", "١٢٠", "١٤٠"), "كم/س", 0f)
 
         // لمبات + نمرة الغيار
         val lx = W * 0.5f
-        val ly = H * 0.634f
+        val ly = H * 0.606f
         p.color = if (s.gear == 0) Color.argb(242, 70, 240, 170) else Color.argb(242, 18, 34, 28)
         c.drawCircle(lx - W * 0.026f, ly, W * 0.0105f, p)
         p.color = if (s.engineOn) Color.argb(242, 40, 26, 18) else Color.argb(242, 255, 66, 44)
@@ -524,17 +524,17 @@ class Cockpit(private val density: Float) {
 
         // المرايات
         darkTube(c, floatArrayOf(
-            W * 0.135f, barY - H * 0.004f,
-            W * 0.105f, barY - H * 0.048f,
-            W * 0.082f, barY - H * 0.086f
+            W * 0.155f, barY - H * 0.004f,
+            W * 0.130f, barY - H * 0.055f,
+            W * 0.108f, barY - H * 0.098f
         ), max(2f, H * 0.0055f))
         darkTube(c, floatArrayOf(
-            W * 0.865f, barY - H * 0.004f,
-            W * 0.895f, barY - H * 0.048f,
-            W * 0.918f, barY - H * 0.086f
+            W * 0.845f, barY - H * 0.004f,
+            W * 0.870f, barY - H * 0.055f,
+            W * 0.892f, barY - H * 0.098f
         ), max(2f, H * 0.0055f))
-        drawMirror(c, W * 0.075f, barY - H * 0.116f, W * 0.098f, H * 0.036f, 0.12f, s.travel)
-        drawMirror(c, W * 0.925f, barY - H * 0.116f, W * 0.098f, H * 0.036f, -0.12f, s.travel)
+        drawMirror(c, W * 0.105f, barY - H * 0.128f, W * 0.100f, H * 0.038f, 0.12f, s.travel)
+        drawMirror(c, W * 0.895f, barY - H * 0.128f, W * 0.100f, H * 0.038f, -0.12f, s.travel)
 
         c.restore()
     }

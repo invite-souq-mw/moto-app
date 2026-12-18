@@ -22,7 +22,9 @@ class MainActivity : Activity() {
         if (target != null) {
             val job = intent?.getStringExtra("job")
             val kmh = intent?.getIntExtra("kmh", -1) ?: -1
+            val unlock = intent?.getIntExtra("unlock", -1) ?: -1
             view.postDelayed({
+                if (unlock >= 0) view.debugUnlock(unlock)
                 view.debugOpen(target)
                 if (kmh > 0) view.postDelayed({ view.debugSpeed(kmh.toFloat()) }, 400)
                 if (job != null) view.postDelayed({ view.debugJob(job) }, 600)
