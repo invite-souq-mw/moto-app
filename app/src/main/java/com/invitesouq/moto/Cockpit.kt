@@ -22,6 +22,7 @@ import kotlin.math.sin
 class Cockpit(private val density: Float) {
 
     var cockpitBmp: android.graphics.Bitmap? = null
+    var backdropBmp: android.graphics.Bitmap? = null
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -456,9 +457,56 @@ class Cockpit(private val density: Float) {
         p.shader = null
     }
 
+    private fun drawPoles(c: Canvas, w: Int, h: Int, v: World.View, travel: Float) {
+        val span = 110 * 19f
+        for (it in items) {
+            if (it.type != 2) continue
+            var z = it.z - (travel % span)
+            if (z < 0) z += span
+            if (z > 120f || z < 0.9f) continue
+            val pr = World.project(it.side * it.off, z, v, w, h) ?: continue
+            val x = pr[0]; val y = pr[1]; val s = pr[2]
+            val fog = min(0.9f, 1f - exp((-z * 0.0115f).toDouble()).toFloat())
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = max(1f, s * 0.09f)
+            p.color = haze(88f, 90f, 92f, fog * 0.92f)
+            path.reset()
+            path.moveTo(x, y)
+            path.lineTo(x - s * 0.28f * it.side, y - s * 6.6f)
+            path.lineTo(x - s * 1.6f * it.side, y - s * 6.7f)
+            c.drawPath(path, p)
+            p.style = Paint.Style.FILL
+        }
+    }
+
     fun drawWorld2D(c: Canvas, w: Int, h: Int, v: World.View, travel: Float) {
-        drawSkyline(c, w, h, v)
-        drawItems(c, w, h, v, travel)
+        val bmp = backdropBmp
+        val hz = v.horizon
+        c.save()
+        c.clipRect(0f, 0f, w.toFloat(), hz + 2f)
+        if (bmp != null) {
+            val drawH = hz + 6f
+            val drawW = drawH * bmp.width / bmp.height.toFloat()
+            var off = (v.posX * 22f + v.heading * 1500f) % drawW
+            if (off < 0) off += drawW
+            var x = -off
+            while (x < w) {
+                rf.set(x, hz + 6f - drawH, x + drawW, hz + 6f)
+                c.drawBitmap(bmp, null, rf, filterPaint)
+                x += drawW - 1f
+            }
+            // ضباب خفيف عند خط الأفق
+            p.shader = LinearGradient(0f, hz - h * 0.06f, 0f, hz,
+                intArrayOf(Color.argb(0, 200, 196, 186), Color.argb(70, 200, 196, 186)),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+            c.drawRect(0f, hz - h * 0.06f, w.toFloat(), hz, p)
+            p.shader = null
+        } else {
+            p.color = 0xFFB9B7AE.toInt()
+            c.drawRect(0f, 0f, w.toFloat(), hz, p)
+        }
+        c.restore()
+        drawPoles(c, w, h, v, travel)
     }
 
     class RideState {
