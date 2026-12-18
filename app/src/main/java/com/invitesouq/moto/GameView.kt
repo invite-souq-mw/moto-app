@@ -187,7 +187,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             last = now
             if (dt > 0.05f) dt = 0.05f
             timeMs = SystemClock.elapsedRealtime()
-            try { update(dt) } catch (e: Throwable) { }
+            try { update(dt) } catch (e: Throwable) { android.util.Log.e("MOTO", "update: " + android.util.Log.getStackTraceString(e)) }
             val holder = holder
             if (holder.surface?.isValid == true) {
                 var c: Canvas? = null
@@ -195,6 +195,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
                     c = holder.lockCanvas()
                     if (c != null) render(c)
                 } catch (e: Throwable) {
+                    android.util.Log.e("MOTO", "draw: " + android.util.Log.getStackTraceString(e))
                 } finally {
                     if (c != null) try { holder.unlockCanvasAndPost(c) } catch (e: Throwable) { }
                 }
@@ -622,8 +623,11 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             if (p.measureText(test) > maxW && line.isNotEmpty()) { lines.add(line); line = word } else line = test
         }
         if (line.isNotEmpty()) lines.add(line)
+        if (lines.isEmpty()) return
+        var maxLine = 0f
+        for (l in lines) maxLine = max(maxLine, p.measureText(l))
         val bh = d * (16f * lines.size + 22f)
-        val bw = min(maxW, lines.maxOf { p.measureText(it).toFloat() }) + d * 26f
+        val bw = min(maxW, maxLine) + d * 26f
         val bx = (Wf - bw) / 2f
         val by = Hf * 0.135f
         p.color = when (toastKind) {
