@@ -23,6 +23,7 @@ class Cockpit(private val density: Float) {
 
     var cockpitBmp: android.graphics.Bitmap? = null
     var backdropBmp: android.graphics.Bitmap? = null
+    var skyTop = 0xFF96A8BE.toInt()
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -429,9 +430,9 @@ class Cockpit(private val density: Float) {
                 c.drawLine(W / 2 + xx * 0.6f, yy, W / 2 + xx, yy - 10f - (i % 4) * 6f, p)
             }
         }
-        p.shader = RadialGradient(W * 0.5f, H * 0.42f, H * 0.16f,
-            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(30, 0, 0, 0), Color.argb(133, 0, 0, 0)),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        p.shader = RadialGradient(W * 0.5f, H * 0.55f, H * 0.62f,
+            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(16, 0, 0, 0), Color.argb(80, 0, 0, 0)),
+            floatArrayOf(0f, 0.60f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, W, H, p)
         p.shader = null
     }
@@ -461,12 +462,13 @@ class Cockpit(private val density: Float) {
     fun drawWorld2D(c: Canvas, w: Int, h: Int, v: World.View, travel: Float) {
         val bmp = backdropBmp
         val hz = v.horizon
+        val skyHorizon = Color.rgb(150, 147, 145)
         c.save()
         c.clipRect(0f, 0f, w.toFloat(), hz + 2f)
-        // سما حقيقية فوق المدينة
+        // سما: تدرّج من لون أعلى الصورة الحقيقية لحد لون الضباب عند المدينة
         p.shader = LinearGradient(0f, 0f, 0f, hz,
-            intArrayOf(Color.rgb(150, 172, 195), Color.rgb(163, 180, 195), Color.rgb(150, 147, 145)),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(skyTop, skyHorizon, skyHorizon),
+            floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), hz + 2f, p)
         p.shader = null
         if (bmp != null) {
@@ -477,22 +479,16 @@ class Cockpit(private val density: Float) {
             var x = -off
             val baseY = hz + 2f
             val topY = baseY - drawH
-            // سما حقيقية: نمدّ أول صفوف الصورة لفوق عشان مفيش خط فاصل
-            if (topY > 0f) {
-                val srcTop = android.graphics.Rect(0, 0, bmp.width, max(1, (bmp.height * 0.06f).toInt()))
-                rf.set(0f, 0f, w.toFloat(), topY + 2f)
-                c.drawBitmap(bmp, srcTop, rf, filterPaint)
-            }
             while (x < w) {
                 rf.set(x, topY, x + drawW, baseY)
                 c.drawBitmap(bmp, null, rf, filterPaint)
                 x += drawW - 2f
             }
-            // ضباب لوني عند خط الأفق بس (مش أبيض)
-            p.shader = LinearGradient(0f, hz - drawH * 0.30f, 0f, hz + 2f,
-                intArrayOf(Color.argb(0, 150, 146, 142), Color.argb(120, 146, 132, 118)),
+            // ندوب سما الصورة في التدرّج عشان مفيش خط فاصل
+            p.shader = LinearGradient(0f, topY, 0f, topY + drawH * 0.55f,
+                intArrayOf(skyHorizon, Color.argb(0, 150, 147, 145)),
                 floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-            c.drawRect(0f, hz - drawH * 0.30f, w.toFloat(), hz + 2f, p)
+            c.drawRect(0f, topY, w.toFloat(), topY + drawH * 0.55f, p)
             p.shader = null
         }
         c.restore()

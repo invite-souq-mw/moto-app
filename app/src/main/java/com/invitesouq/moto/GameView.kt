@@ -153,6 +153,14 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             cockpit.cockpitBmp = BitmapFactory.decodeStream(context.assets.open("cockpit.png"))
             cockpit.backdropBmp = BitmapFactory.decodeStream(context.assets.open("backdrop.jpg"))
             garage.garageBmp = BitmapFactory.decodeStream(context.assets.open("garage.jpg"))
+            cockpit.backdropBmp?.let { bd ->
+                var rr = 0; var gg = 0; var bb = 0; var nn = 0
+                for (px in 0 until bd.width step 17) for (py in 0 until max(1, bd.height / 40) step 2) {
+                    val cc = bd.getPixel(px, py)
+                    rr += (cc shr 16 and 0xFF); gg += (cc shr 8 and 0xFF); bb += (cc and 0xFF); nn++
+                }
+                if (nn > 0) cockpit.skyTop = android.graphics.Color.rgb(rr / nn, gg / nn, bb / nn)
+            }
         } catch (e: Throwable) { }
     }
 
