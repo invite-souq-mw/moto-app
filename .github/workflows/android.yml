@@ -1,0 +1,105 @@
+name: Build Moto APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/android.yml'
+
+concurrency:
+  group: moto-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > signing.keystore
+          printf 'storeFile=signing.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "${{ secrets.KEYSTORE_PASSWORD }}" "${{ secrets.KEY_ALIAS }}" "${{ secrets.KEY_PASSWORD }}" > keystore.properties
+          ls -l signing.keystore
+
+      - name: Build APK
+        run: gradle assembleRelease assembleDebug --no-daemon --stacktrace
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/moto-app.apk
+          cp app/build/outputs/apk/debug/app-debug.apk out/moto-app-debug.apk
+          sha256sum out/moto-app.apk | awk '{print $1}' > out/sha256.txt
+          ls -l out
+
+      - name: Verify APK
+        run: |
+          BT=$(ls -d ${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/* | sort -V | tail -1)
+          $BT/aapt dump badging out/moto-app.apk | grep -E "^package:|application-label|sdkVersion|targetSdkVersion|launchable-activity"
+          $BT/apksigner verify --print-certs -v out/moto-app.apk | head -20
+          unzip -l out/moto-app.apk | grep -E "classes.dex|assets/asphalt.jpg|res/drawable/ic_launcher" | head
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/*
+
+      - name: Publish release asset
+        if: success()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create apk-latest out/moto-app.apk out/moto-app-debug.apk \
+            --title "أسطى المكن — نسخة APK" \
+            --notes "لعبة تعلّم سواقة الموتوسيكل + الورشة. نزّل moto-app.apk وسطّبه على الأندرويد." \
+            --latest
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash android-ci/emulator-test.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: '*.png'

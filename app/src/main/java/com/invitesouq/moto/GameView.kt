@@ -1,0 +1,896 @@
+package com.invitesouq.moto
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
+
+    private val world = World()
+    private val cockpit = Cockpit(resources.displayMetrics.density)
+    private val bike = Bike()
+    private val audio = AudioEngine()
+    private val garage = Garage(resources.displayMetrics.density)
+
+    private var thread: Thread? = null
+    @Volatile private var running = false
+
+    var screen = Screen.HOME
+        private set
+    enum class Screen { HOME, LESSONS, RIDE, GARAGE, HELP }
+
+    // أبعاد
+    private var W = 0
+    private var H = 0
+    private var rw = 0
+    private var rh = 0
+    private var bmp: Bitmap? = null
+    private var pix = IntArray(0)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val filter = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rf = RectF()
+
+    // حالة السواقة
+    private var clutch = 0f
+    private var throttle = 0f
+    private var brakeTarget = 0f
+    private var brake = 0f
+    private var lean = 0f
+    private var steerActive = false
+    private var mode = 0            // 0 = تمرين، 1 = مشي حر
+    private var lessonIndex = 0
+    private var lessonHold = 0f
+    private var lessonDone = false
+    private var paused = false
+    private var stalling = false
+    private var shakeX = 0f
+    private var shakeY = 0f
+    private var timeMs = 0L
+
+    // لمس
+    private var clutchPointer = -1
+    private var throttlePointer = -1
+    private var steerPointer = -1
+    private var steerStartX = 0f
+    private var brakePointer = -1
+    private var startPointer = -1
+
+    // رسالة
+    private var toast = ""
+    private var toastUntil = 0L
+    private var toastKind = 0     // 0 عادي، 1 تحذير، 2 تمام
+
+    var progress = Progress()
+    private val prefs by lazy { ctx.getSharedPreferences("moto", Context.MODE_PRIVATE) }
+
+    class Progress {
+        var unlocked = 0
+        val fixed = HashSet<String>()
+    }
+
+    private class Lesson(
+        val title: String,
+        val sub: String,
+        val goal: String,
+        val hint: String,
+        val startClutch: Float,
+        val setup: (Bike) -> Unit,
+        val check: (Bike, GameView) -> String?
+    )
+
+    private val lessons = listOf(
+        Lesson("التدوير", "شغّل الموتور من الأول",
+            "اسحب الدبرياج بإيدك الشمال، اتأكد إن الغيار على N، ودوس مارش.",
+            "الدبرياج شمال · المارش في النص تحت", 0f,
+            { b -> b.reset(); b.gear = 0; b.engineOn = false },
+            { b, _ -> if (b.engineOn) "شغّلت الموتور. سيب المارش." else null }),
+        Lesson("الطلعة", "طلّع بالراحة من غير ما يبطل",
+            "إنت على الأول والموتور شغال. ارفع البنزين شويّة، وسيب الدبرياج بالراحة… بالراحة أوي.",
+            "لو سِبت الدبرياج مرة واحدة → الموتور هيبطل", 1f,
+            { b -> b.reset(); b.engineOn = true; b.rpm = 1450f; b.gear = 1 },
+            { b, g ->
+                if (b.speed > 2.4f) g.lessonHold += 0.016f else g.lessonHold = 0f
+                if (g.lessonHold > 1.2f) "طلّعت بالراحة. تمام." else null
+            }),
+        Lesson("المشي", "امشي مستقيم وثبّت سرعتك",
+            "ثبّت السرعة بين ١٥ و٢٥ كم/س لمدة ٦ ثواني من غير ما تبطل.",
+            "البنزين بإيدك اليمين · ارفع شويّة وسيبه", 0f,
+            { b -> b.reset(); b.engineOn = true; b.rpm = 3000f; b.gear = 2; b.speed = 4.6f },
+            { b, g ->
+                val k = b.kmh()
+                if (k >= 14f && k <= 26f) g.lessonHold += 0.016f else g.lessonHold = max(0f, g.lessonHold - 0.008f)
+                if (g.lessonHold > 6f) "ثبّت السرعة ٦ ثواني. حلو." else null
+            }),
+        Lesson("الغيارات", "بدّل للتاني والتالت",
+            "اسحب دبرياج، بدّل للتاني، وبعدها للتالت — من غير ما الموتور يعضّ أو يبطل.",
+            "دبرياج ← بدّل ▲ ← سيب الدبرياج بالراحة", 0f,
+            { b -> b.reset(); b.engineOn = true; b.rpm = 4200f; b.gear = 1; b.speed = 6.5f },
+            { b, _ -> if (b.gear >= 3 && b.kmh() > 20f) "وصلت للتالت. كده التبديل صح." else null }),
+        Lesson("الوقوف", "قف والموتور شغال",
+            "اسحب دبرياج، افرمل لحد ما تقف، وبعدين حطّه على N. الموتور لازم يفضل شغال.",
+            "اسحب الدبرياج قبل ما تقف · الفرامل تحت شمال", 0f,
+            { b -> b.reset(); b.engineOn = true; b.rpm = 5200f; b.gear = 2; b.speed = 8.3f },
+            { b, _ -> if (b.speed < 0.25f && b.engineOn && b.gear == 0) "وقفت صح والموتور شغال." else null })
+    )
+
+    init {
+        holder.addCallback(this)
+        garage.onToast = { msg, kind, ms -> showToast(msg, kind, ms) }
+        isFocusable = true
+        keepScreenOn = true
+        loadProgress()
+    }
+
+    private fun loadProgress() {
+        progress.unlocked = prefs.getInt("unlocked", 0)
+        prefs.getStringSet("fixed", emptySet())?.let { progress.fixed.addAll(it) }
+    }
+
+    private fun saveProgress() {
+        prefs.edit().putInt("unlocked", progress.unlocked).putStringSet("fixed", progress.fixed).apply()
+    }
+
+    fun loadTexture() {
+        try {
+            val b = BitmapFactory.decodeStream(context.assets.open("asphalt.jpg"))
+            world.loadTexture(b)
+            b.recycle()
+        } catch (e: Throwable) { }
+    }
+
+    fun startAudio() { audio.start() }
+    fun stopAudio() { audio.stop() }
+    fun pauseGame() { paused = true }
+    fun resumeGame() { paused = false }
+
+    override fun surfaceCreated(h: SurfaceHolder) {
+        running = true
+        thread = Thread { loop() }.also { it.start() }
+    }
+
+    override fun surfaceChanged(h: SurfaceHolder, format: Int, width: Int, height: Int) {
+        W = width; H = height
+        rw = max(1, (width * 0.78f).toInt())
+        rh = max(1, (height * 0.78f).toInt())
+        bmp?.recycle()
+        bmp = Bitmap.createBitmap(rw, rh, Bitmap.Config.ARGB_8888)
+        pix = IntArray(rw * rh)
+        garage.resize(width, height)
+    }
+
+    override fun surfaceDestroyed(h: SurfaceHolder) {
+        running = false
+        try { thread?.join(500) } catch (e: Throwable) { }
+        thread = null
+    }
+
+    private fun loop() {
+        var last = System.nanoTime()
+        while (running) {
+            val now = System.nanoTime()
+            var dt = (now - last) / 1_000_000_000f
+            last = now
+            if (dt > 0.05f) dt = 0.05f
+            timeMs = SystemClock.elapsedRealtime()
+            try { update(dt) } catch (e: Throwable) { }
+            val holder = holder
+            if (holder.surface?.isValid == true) {
+                var c: Canvas? = null
+                try {
+                    c = holder.lockCanvas()
+                    if (c != null) draw(c)
+                } catch (e: Throwable) {
+                } finally {
+                    if (c != null) try { holder.unlockCanvasAndPost(c) } catch (e: Throwable) { }
+                }
+            }
+            val frame = 22L
+            val spent = (System.nanoTime() - now) / 1_000_000L
+            if (spent < frame) try { Thread.sleep(frame - spent) } catch (e: Throwable) { }
+        }
+    }
+
+    /* ================= التحديث ================= */
+    private fun update(dt: Float) {
+        if (screen != Screen.RIDE) return
+        if (paused) return
+        // المقابض بترجع لوحدها
+        if (clutchPointer < 0) clutch = max(0f, clutch - dt * 3.4f)
+        if (throttlePointer < 0) throttle = max(0f, throttle - dt * 6f)
+        brake += (brakeTarget - brake) * min(1f, dt * 12f)
+        if (!steerActive) lean *= max(0f, 1f - dt * 4.5f)
+
+        bike.update(dt, throttle, clutch, brake, lean)
+        audio.rpm = bike.rpm
+        audio.throttle = throttle
+        audio.speed = bike.speed
+        audio.engineOn = bike.engineOn
+        audio.cranking = bike.cranking > 0f
+
+        for (e in bike.takeEvents()) {
+            when (e.type) {
+                "stall" -> {
+                    stalling = true
+                    audio.clunk(1f)
+                    showToast("الموتور بطل! اسحب الدبرياج، حطّه على N، ودوّر تاني", 1, 3400)
+                }
+                "shift" -> if (e.reason == "ok") audio.tick() else if (e.reason == "grind") { audio.clunk(0.8f); showToast("بدّلت من غير دبرياج — المكنة عضّت", 1, 2200) }
+                "fire" -> audio.clunk(0.5f)
+                "crank" -> if (e.reason == "gear") showToast("الموتور في غيار — حطّه على N الأول", 1, 2400)
+                "deny" -> if (e.reason.isNotEmpty()) showToast(e.reason, 0, 1500)
+                "redline" -> showToast("الموتور على الأحمر — بدّل", 1, 1600)
+                "lurch" -> audio.clunk(1f)
+            }
+        }
+
+        val firing = max(2f, bike.rpm / 120f)
+        val vib = if (bike.engineOn) min(1f, bike.rpm / 3000f) else 0f
+        shakeY = (sin(timeMs / 1000f * firing * 6.283f) * (0.9f + vib * 0.9f) +
+                sin(timeMs / 90f) * min(1.4f, bike.speed * 0.09f)) * resources.displayMetrics.density
+        shakeX = (Math.cos((timeMs / 1000f * firing * 6.283f).toDouble()).toFloat() * 0.5f) * resources.displayMetrics.density
+
+        if (mode == 0 && !lessonDone) {
+            val msg = lessons[lessonIndex].check(bike, this)
+            if (msg != null) {
+                showToast(msg, 2, 2600)
+                completeLesson()
+            }
+        }
+    }
+
+    private fun completeLesson() {
+        if (lessonDone) return
+        lessonDone = true
+        if (lessonIndex >= progress.unlocked) {
+            progress.unlocked = min(lessons.size, lessonIndex + 1)
+            saveProgress()
+        }
+        doneOpen = true
+    }
+
+    private var doneOpen = false
+
+    /* ================= الرسم ================= */
+    private fun draw(c: Canvas) {
+        c.drawColor(Color.BLACK)
+        when (screen) {
+            Screen.HOME -> drawHome(c)
+            Screen.LESSONS -> drawLessons(c)
+            Screen.RIDE -> drawRide(c)
+            Screen.GARAGE -> garage.draw(c, W, H, timeMs)
+            Screen.HELP -> drawHelp(c)
+        }
+        if (doneOpen) drawDone(c)
+        if (paused && screen == Screen.RIDE) drawPause(c)
+        drawToast(c)
+    }
+
+    private fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, align: Paint.Align = Paint.Align.RIGHT, bold: Boolean = false) {
+        p.color = color
+        p.textSize = size
+        p.textAlign = align
+        p.typeface = Typeface.create(Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        c.drawText(s, x, y, p)
+    }
+
+    private fun card(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, top: Int, bottom: Int, stroke: Int) {
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(x, y, x + w * 0.4f, y + h, top, bottom, Shader.TileMode.CLAMP)
+        rf.set(x, y, x + w, y + h)
+        c.drawRoundRect(rf, r, r, p)
+        p.shader = null
+        if (stroke != 0) {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = max(1f, resources.displayMetrics.density)
+            p.color = stroke
+            c.drawRoundRect(rf, r, r, p)
+            p.style = Paint.Style.FILL
+        }
+    }
+
+    private fun drawHome(c: Canvas) {
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        p.shader = LinearGradient(0f, 0f, 0f, Hf,
+            intArrayOf(0xFF1B2735.toInt(), 0xFF0A0D12.toInt(), 0xFF080A0D.toInt()),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, Wf, Hf, p)
+        p.shader = null
+
+        text(c, "أسطى المكن", Wf - dp(18f), Hf * 0.13f, dp(30f), 0xFFEEF2F7.toInt(), Paint.Align.RIGHT, true)
+        text(c, "موتوسيكل ١٢٥ — سواقة وورشة", Wf - dp(18f), Hf * 0.13f + dp(24f), dp(14f), 0xFF8D99A8.toInt())
+
+        val cx = dp(16f)
+        val cw = Wf - cx * 2
+        val ch = dp(84f)
+        var y = Hf * 0.28f
+        // تمرين
+        card(c, cx, y, cw, ch, dp(18f), 0xFF20303F.toInt(), 0xFF141A22.toInt(), 0xFF3A4A5E.toInt())
+        text(c, "التمرين", Wf - cx - dp(18f), y + dp(36f), dp(19f), 0xFFEEF2F7.toInt(), Paint.Align.RIGHT, true)
+        val lp = if (progress.unlocked >= lessons.size) "خلصت كل التمارين ✓" else "٥ تمارين — فاضل " + Fmt.num(max(0, lessons.size - progress.unlocked))
+        text(c, lp, Wf - cx - dp(18f), y + dp(60f), dp(13f), 0xFF8D99A8.toInt())
+        homeZones[0] = RectF(cx, y, cx + cw, y + ch)
+        y += ch + dp(12f)
+        // ورشة
+        card(c, cx, y, cw, ch, dp(18f), 0xFF161D26.toInt(), 0xFF10141A.toInt(), 0xFF232B36.toInt())
+        text(c, "الورشة", Wf - cx - dp(18f), y + dp(36f), dp(19f), 0xFFEEF2F7.toInt(), Paint.Align.RIGHT, true)
+        text(c, "شخّص العطل وصلّح بنفسك", Wf - cx - dp(18f), y + dp(60f), dp(13f), 0xFF8D99A8.toInt())
+        homeZones[1] = RectF(cx, y, cx + cw, y + ch)
+        y += ch + dp(12f)
+        // مشي حر
+        card(c, cx, y, cw, ch, dp(18f), 0xFF161D26.toInt(), 0xFF10141A.toInt(), 0xFF232B36.toInt())
+        text(c, "مشي حر", Wf - cx - dp(18f), y + dp(36f), dp(19f), 0xFFEEF2F7.toInt(), Paint.Align.RIGHT, true)
+        text(c, "اطلع الطريق وامشي براحتك", Wf - cx - dp(18f), y + dp(60f), dp(13f), 0xFF8D99A8.toInt())
+        homeZones[2] = RectF(cx, y, cx + cw, y + ch)
+
+        text(c, "إزاي ألعب؟", Wf * 0.5f, Hf * 0.93f, dp(14f), 0xFF7F8B9B.toInt(), Paint.Align.CENTER)
+        homeZones[3] = RectF(Wf * 0.3f, Hf * 0.90f, Wf * 0.7f, Hf * 0.96f)
+    }
+
+    private val homeZones = Array(4) { RectF() }
+    private val lessonZones = ArrayList<RectF>()
+    private val lessonBack = RectF()
+    private val helpBack = RectF()
+
+    private fun drawLessons(c: Canvas) {
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        c.drawColor(0xFF080A0D.toInt())
+        text(c, "‹ رجوع", dp(14f), Hf * 0.075f, dp(15f), 0xFF8D99A8.toInt(), Paint.Align.LEFT)
+        lessonBack.set(dp(6f), Hf * 0.045f, dp(90f), Hf * 0.09f)
+        text(c, "التمرين", Wf * 0.5f, Hf * 0.075f, dp(19f), 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
+
+        lessonZones.clear()
+        val cx = dp(14f)
+        val cw = Wf - cx * 2
+        val ch = dp(72f)
+        var y = Hf * 0.11f
+        lessons.forEachIndexed { i, l ->
+            val locked = i > progress.unlocked
+            val done = i < progress.unlocked
+            card(c, cx, y, cw, ch, dp(16f),
+                if (done) 0xFF0E1A17.toInt() else 0xFF11161D.toInt(),
+                0xFF0B0F14.toInt(),
+                if (done) 0xFF1D4A3A.toInt() else 0xFF1F2731.toInt())
+            p.color = if (done) 0xFF123027.toInt() else 0xFF0B0F14.toInt()
+            rf.set(cx + cw - dp(52f), y + dp(18f), cx + cw - dp(16f), y + dp(54f))
+            c.drawRoundRect(rf, dp(11f), dp(11f), p)
+            text(c, if (done) "✓" else Fmt.num(i + 1), cx + cw - dp(34f), y + dp(43f), dp(16f),
+                if (done) 0xFF38D6A0.toInt() else 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
+            val a = if (locked) 0xFF4A5563.toInt() else 0xFFEEF2F7.toInt()
+            text(c, l.title, cx + cw - dp(66f), y + dp(32f), dp(16f), a, Paint.Align.RIGHT, true)
+            text(c, l.sub, cx + cw - dp(66f), y + dp(53f), dp(12.5f), 0xFF8D99A8.toInt())
+            if (locked) text(c, "🔒", cx + dp(20f), y + dp(42f), dp(16f), 0xFF4A5563.toInt(), Paint.Align.LEFT)
+            lessonZones.add(RectF(cx, y, cx + cw, y + ch))
+            y += ch + dp(10f)
+        }
+    }
+
+    private fun drawHelp(c: Canvas) {
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        c.drawColor(0xFF080A0D.toInt())
+        text(c, "‹ رجوع", dp(14f), Hf * 0.075f, dp(15f), 0xFF8D99A8.toInt(), Paint.Align.LEFT)
+        helpBack.set(dp(6f), Hf * 0.045f, dp(90f), Hf * 0.09f)
+        text(c, "إزاي ألعب", Wf * 0.5f, Hf * 0.075f, dp(19f), 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
+        val lines = listOf(
+            "الدبرياج (شمال)" to "اسحب بإيدك الشمال لفوق عشان تفصله. سيبه بالراحة عشان توصّل الحركة. لو سيبته مرة واحدة على الغيار، الموتور هيبطل.",
+            "البنزين (يمين)" to "اسحب لفوق تفتح البنزين. سيبه يرجع لوحده = بنزين مقفول.",
+            "الغيارات" to "الأول تحت، وبعدين طالع: N ← ٢ ← ٣ ← ٤ ← ٥. التبديل محتاج دبرياج.",
+            "الفرامل" to "دوس باستمرار عشان تفرمل. لو وقفت على غيار من غير دبرياج، الموتور هيبطل.",
+            "المارش" to "عشان تدوّر: لازم تكون على N أو ساحب دبرياج. دوس مارش ثانية.",
+            "الورشة" to "كل عطل ليه خطوات: شخّص، فك، غيّر، ركّب، وجرّب."
+        )
+        var y = Hf * 0.12f
+        for ((t, d) in lines) {
+            card(c, dp(14f), y, Wf - dp(28f), dp(78f), dp(14f), 0xFF0F141A.toInt(), 0xFF0B0F14.toInt(), 0xFF1E2631.toInt())
+            text(c, t, Wf - dp(28f), y + dp(26f), dp(14f), 0xFFFF7A2F.toInt(), Paint.Align.RIGHT, true)
+            p.color = 0xFFB9C4D1.toInt()
+            p.textSize = dp(13f)
+            p.textAlign = Paint.Align.RIGHT
+            val maxW = Wf - dp(56f)
+            val words = d.split(" ")
+            var line = ""
+            var yy = y + dp(48f)
+            for (word in words) {
+                val test = if (line.isEmpty()) word else "$line $word"
+                if (p.measureText(test) > maxW && line.isNotEmpty()) {
+                    c.drawText(line, Wf - dp(28f), yy, p)
+                    yy += dp(17f)
+                    line = word
+                } else line = test
+            }
+            if (line.isNotEmpty()) c.drawText(line, Wf - dp(28f), yy, p)
+            y += dp(86f)
+        }
+    }
+
+    /* ================= شاشة السواقة ================= */
+    private val brakeZone = RectF()
+    private val startZone = RectF()
+    private val upZone = RectF()
+    private val downZone = RectF()
+    private val pauseZone = RectF()
+    private val clutchZone = RectF()
+    private val throttleZone = RectF()
+    private val ride = Cockpit.RideState()
+
+    private fun layoutRide() {
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        clutchZone.set(0f, Hf * 0.42f, Wf * 0.20f, Hf * 0.88f)
+        throttleZone.set(Wf * 0.80f, Hf * 0.42f, Wf, Hf * 0.80f)
+        brakeZone.set(Wf * 0.02f, Hf * 0.90f, Wf * 0.32f, Hf * 0.98f)
+        startZone.set(Wf * 0.36f, Hf * 0.91f, Wf * 0.64f, Hf * 0.97f)
+        upZone.set(Wf * 0.72f, Hf * 0.845f, Wf * 0.98f, Hf * 0.905f)
+        downZone.set(Wf * 0.72f, Hf * 0.915f, Wf * 0.98f, Hf * 0.975f)
+        pauseZone.set(Wf * 0.02f, Hf * 0.022f, Wf * 0.14f, Hf * 0.075f)
+    }
+
+    private fun drawRide(c: Canvas) {
+        layoutRide()
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        val focal = Hf * 0.78f
+        val view = World.View(focal, Hf * 0.395f, 1.25f, bike.dist, bike.posX, bike.heading,
+            if (mode == 1) (sin(bike.dist * 0.0035) * 0.0016f) else 0f)
+
+        // الطريق (سوفتوير)
+        val b = bmp
+        if (b != null) {
+            world.render(pix, rw, rh, view)
+            b.setPixels(pix, 0, rw, 0, 0, rw, rh)
+        }
+
+        c.save()
+        c.rotate(-lean * 13f, Wf * 0.5f, Hf * 0.5f)
+        c.scale(1.06f, 1.06f, Wf * 0.5f, Hf * 0.5f)
+        if (b != null) {
+            rf.set(0f, 0f, Wf, Hf)
+            c.drawBitmap(b, null, rf, filter)
+        }
+        cockpit.drawWorld2D(c, W, H, view, bike.dist)
+        c.restore()
+
+        ride.clutch = clutch
+        ride.throttle = throttle
+        ride.brake = brake
+        ride.rpm = bike.rpm
+        ride.speedKmh = bike.kmh()
+        ride.gear = bike.gear
+        ride.engineOn = bike.engineOn
+        ride.travel = bike.dist
+        ride.shakeX = shakeX
+        ride.shakeY = shakeY
+        cockpit.drawCockpit(c, W, H, ride)
+        cockpit.drawEffects(c, W, H, bike.kmh(), timeMs)
+
+        drawHud(c)
+        drawControls(c)
+    }
+
+    private fun drawHud(c: Canvas) {
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        val d = resources.displayMetrics.density
+        // زر الإيقاف
+        p.color = Color.argb(184, 12, 16, 22)
+        rf.set(pauseZone)
+        c.drawRoundRect(rf, d * 12f, d * 12f, p)
+        text(c, "❚❚", pauseZone.centerX(), pauseZone.centerY() + d * 5f, d * 12f, 0xFFCFD8E3.toInt(), Paint.Align.CENTER)
+
+        // صندوق الهدف
+        val title: String
+        val body: String
+        if (mode == 0) {
+            val l = lessons[lessonIndex]
+            title = "تمرين " + Fmt.num(lessonIndex + 1) + " — " + l.title
+            body = l.goal
+        } else {
+            title = "مشي حر"
+            body = "اطلع الطريق. جرّب الغيارات والفرامل براحتك."
+        }
+        val bx = Wf * 0.16f
+        val bw = Wf - bx - d * 12f
+        p.color = Color.argb(160, 10, 14, 19)
+        rf.set(bx, Hf * 0.022f, bx + bw, Hf * 0.022f + d * 74f)
+        c.drawRoundRect(rf, d * 14f, d * 14f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1f
+        p.color = Color.argb(255, 34, 43, 54)
+        c.drawRoundRect(rf, d * 14f, d * 14f, p)
+        p.style = Paint.Style.FILL
+
+        text(c, title, bx + bw - d * 11f, Hf * 0.022f + d * 20f, d * 12.5f, 0xFFFF7A2F.toInt(), Paint.Align.RIGHT, true)
+        p.color = 0xFFCDD6E1.toInt()
+        p.textSize = d * 12.5f
+        p.textAlign = Paint.Align.RIGHT
+        var line = ""
+        var yy = Hf * 0.022f + d * 38f
+        val maxW = bw - d * 22f
+        for (word in body.split(" ")) {
+            val test = if (line.isEmpty()) word else "$line $word"
+            if (p.measureText(test) > maxW && line.isNotEmpty()) {
+                c.drawText(line, bx + bw - d * 11f, yy, p); yy += d * 16f; line = word
+            } else line = test
+        }
+        if (line.isNotEmpty()) c.drawText(line, bx + bw - d * 11f, yy, p)
+
+        // مسافة
+        p.color = Color.argb(160, 10, 14, 19)
+        rf.set(Wf - d * 78f, Hf * 0.022f, Wf - d * 12f, Hf * 0.022f + d * 30f)
+        c.drawRoundRect(rf, d * 12f, d * 12f, p)
+        text(c, Fmt.num(bike.dist.toInt()), Wf - d * 34f, Hf * 0.022f + d * 20f, d * 14f, 0xFFEEF2F7.toInt(), Paint.Align.CENTER)
+        text(c, "م", Wf - d * 18f, Hf * 0.022f + d * 20f, d * 10f, 0xFF8D99A8.toInt(), Paint.Align.CENTER)
+
+        // مؤشر النمرة
+        p.color = Color.argb(200, 8, 12, 16)
+        rf.set(upZone.left + d * 8f, upZone.top + d * 4f, upZone.right - d * 8f, downZone.bottom - d * 4f)
+        c.drawRoundRect(rf, d * 14f, d * 14f, p)
+    }
+
+    private fun drawControls(c: Canvas) {
+        val d = resources.displayMetrics.density
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        // مقبض الدبرياج
+        p.color = Color.argb(150, 14, 18, 24)
+        rf.set(clutchZone.left + d * 6f, clutchZone.top, clutchZone.right - d * 6f, clutchZone.bottom)
+        c.drawRoundRect(rf, d * 22f, d * 22f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.5f
+        p.color = Color.argb(255, 60, 72, 88)
+        c.drawRoundRect(rf, d * 22f, d * 22f, p)
+        p.style = Paint.Style.FILL
+        // تعبئة
+        val fillH = (rf.height() - d * 30f) * clutch
+        p.color = Color.argb(110, 255, 122, 47)
+        rf.set(clutchZone.left + d * 10f, clutchZone.bottom - d * 6f - fillH, clutchZone.right - d * 10f, clutchZone.bottom - d * 6f)
+        c.drawRoundRect(rf, d * 14f, d * 14f, p)
+        // المقبض
+        val ky = clutchZone.bottom - d * 20f - (clutchZone.height() - d * 40f) * clutch
+        p.color = 0xFFE9EEF4.toInt()
+        rf.set(clutchZone.left + d * 8f, ky - d * 13f, clutchZone.right - d * 8f, ky + d * 13f)
+        c.drawRoundRect(rf, d * 13f, d * 13f, p)
+        text(c, "دبرياج", clutchZone.centerX(), clutchZone.bottom + d * 16f, d * 11f, 0xFFAAB6C5.toInt(), Paint.Align.CENTER)
+
+        // البنزين
+        p.color = Color.argb(150, 14, 18, 24)
+        rf.set(throttleZone.left + d * 6f, throttleZone.top, throttleZone.right - d * 6f, throttleZone.bottom)
+        c.drawRoundRect(rf, d * 22f, d * 22f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.5f
+        p.color = Color.argb(255, 60, 72, 88)
+        c.drawRoundRect(rf, d * 22f, d * 22f, p)
+        p.style = Paint.Style.FILL
+        val tf = (rf.height() - d * 30f) * throttle
+        p.color = Color.argb(105, 56, 214, 160)
+        rf.set(throttleZone.left + d * 10f, throttleZone.bottom - d * 6f - tf, throttleZone.right - d * 10f, throttleZone.bottom - d * 6f)
+        c.drawRoundRect(rf, d * 14f, d * 14f, p)
+        val tky = throttleZone.bottom - d * 20f - (throttleZone.height() - d * 40f) * throttle
+        p.color = 0xFFE9EEF4.toInt()
+        rf.set(throttleZone.left + d * 8f, tky - d * 13f, throttleZone.right - d * 8f, tky + d * 13f)
+        c.drawRoundRect(rf, d * 13f, d * 13f, p)
+        text(c, "بنزين", throttleZone.centerX(), throttleZone.bottom + d * 16f, d * 11f, 0xFFAAB6C5.toInt(), Paint.Align.CENTER)
+
+        // الفرامل
+        card(c, brakeZone.left, brakeZone.top, brakeZone.width(), brakeZone.height(), d * 18f,
+            if (brakePointer >= 0) 0xFFFF7A2F.toInt() else 0xFF1E2630.toInt(),
+            if (brakePointer >= 0) 0xFFC45218.toInt() else 0xFF10141A.toInt(), 0xFF465466.toInt())
+        text(c, "فرامل", brakeZone.centerX(), brakeZone.centerY() + d * 5f, d * 14f,
+            if (brakePointer >= 0) 0xFF1A0D04.toInt() else 0xFFE8EEF6.toInt(), Paint.Align.CENTER, true)
+
+        // مارش
+        card(c, startZone.left, startZone.top, startZone.width(), startZone.height(), d * 16f,
+            if (startPointer >= 0) 0xFF3C4A5C.toInt() else 0xFF1E2630.toInt(),
+            0xFF10141A.toInt(), 0xFF465466.toInt())
+        text(c, "مارش", startZone.centerX(), startZone.centerY() + d * 5f, d * 13f, 0xFFCFE6FF.toInt(), Paint.Align.CENTER, true)
+
+        // الغيارات
+        card(c, upZone.left, upZone.top, upZone.width(), upZone.height(), d * 15f, 0xFF1E2630.toInt(), 0xFF10141A.toInt(), 0xFF465466.toInt())
+        text(c, "▲", upZone.centerX(), upZone.centerY() + d * 6f, d * 17f, 0xFFDFE8F2.toInt(), Paint.Align.CENTER, true)
+        card(c, downZone.left, downZone.top, downZone.width(), downZone.height(), d * 15f, 0xFF1E2630.toInt(), 0xFF10141A.toInt(), 0xFF465466.toInt())
+        text(c, "▼", downZone.centerX(), downZone.centerY() + d * 6f, d * 17f, 0xFFDFE8F2.toInt(), Paint.Align.CENTER, true)
+        // النمرة
+        p.color = 0xFF0A0E13.toInt()
+        rf.set(upZone.left + d * 18f, upZone.bottom + d * 3f, downZone.right - d * 18f, downZone.top - d * 3f)
+        c.drawRoundRect(rf, d * 10f, d * 10f, p)
+        text(c, bike.gearLabel(), rf.centerX(), rf.centerY() + d * 7f, d * 19f,
+            if (bike.gear == 0) 0xFF9FD0FF.toInt() else 0xFF9FE9C9.toInt(), Paint.Align.CENTER, true)
+    }
+
+    private fun drawToast(c: Canvas) {
+        if (toastUntil <= timeMs || toast.isEmpty()) return
+        val d = resources.displayMetrics.density
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        p.textSize = d * 13f
+        p.textAlign = Paint.Align.RIGHT
+        val maxW = Wf - d * 60f
+        val words = toast.split(" ")
+        val lines = ArrayList<String>()
+        var line = ""
+        for (word in words) {
+            val test = if (line.isEmpty()) word else "$line $word"
+            if (p.measureText(test) > maxW && line.isNotEmpty()) { lines.add(line); line = word } else line = test
+        }
+        if (line.isNotEmpty()) lines.add(line)
+        val bh = d * (16f * lines.size + 22f)
+        val bw = min(maxW, lines.maxOf { p.measureText(it).toFloat() }) + d * 26f
+        val bx = (Wf - bw) / 2f
+        val by = Hf * 0.135f
+        p.color = when (toastKind) {
+            1 -> Color.argb(240, 52, 26, 10)
+            2 -> Color.argb(240, 9, 38, 29)
+            else -> Color.argb(230, 12, 16, 22)
+        }
+        rf.set(bx, by, bx + bw, by + bh)
+        c.drawRoundRect(rf, d * 12f, d * 12f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1f
+        p.color = when (toastKind) {
+            1 -> 0xFF6A3A1C.toInt()
+            2 -> 0xFF1D5A45.toInt()
+            else -> 0xFF2B3542.toInt()
+        }
+        c.drawRoundRect(rf, d * 12f, d * 12f, p)
+        p.style = Paint.Style.FILL
+        p.color = when (toastKind) {
+            1 -> 0xFFFFD9BD.toInt()
+            2 -> 0xFFC5F5E2.toInt()
+            else -> 0xFFE7EEF7.toInt()
+        }
+        p.textAlign = Paint.Align.RIGHT
+        p.textSize = d * 13f
+        var yy = by + d * 22f
+        for (l in lines) {
+            c.drawText(l, bx + bw - d * 13f, yy, p)
+            yy += d * 16f
+        }
+    }
+
+    private fun drawPause(c: Canvas) {
+        val d = resources.displayMetrics.density
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        p.color = Color.argb(210, 4, 6, 9)
+        c.drawRect(0f, 0f, Wf, Hf, p)
+        val cw = Wf * 0.8f
+        val cx = (Wf - cw) / 2f
+        var y = Hf * 0.36f
+        card(c, cx, y, cw, Hf * 0.42f, d * 20f, 0xFF151C25.toInt(), 0xFF0E1218.toInt(), 0xFF2A3440.toInt())
+        text(c, "واقف", Wf * 0.5f, y + d * 34f, d * 20f, 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
+        pauseButtons.clear()
+        val bw = cw - d * 36f
+        val bx = cx + d * 18f
+        var by = y + d * 54f
+        for (label in listOf("كمّل", "من الأول", "اطلع للرئيسية")) {
+            card(c, bx, by, bw, d * 48f, d * 14f,
+                if (label == "كمّل") 0xFFFF7A2F.toInt() else 0xFF1D2530.toInt(),
+                if (label == "كمّل") 0xFFE05F16.toInt() else 0xFF151B23.toInt(), 0xFF2B3542.toInt())
+            text(c, label, bx + bw / 2f, by + d * 31f, d * 16f,
+                if (label == "كمّل") 0xFF1A0D04.toInt() else 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
+            pauseButtons.add(RectF(bx, by, bx + bw, by + d * 48f))
+            by += d * 56f
+        }
+    }
+
+    private val pauseButtons = ArrayList<RectF>()
+
+    private fun drawDone(c: Canvas) {
+        val d = resources.displayMetrics.density
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        p.color = Color.argb(215, 4, 6, 9)
+        c.drawRect(0f, 0f, Wf, Hf, p)
+        val cw = Wf * 0.82f
+        val cx = (Wf - cw) / 2f
+        val y = Hf * 0.33f
+        card(c, cx, y, cw, Hf * 0.40f, d * 22f, 0xFF151C25.toInt(), 0xFF0E1218.toInt(), 0xFF2A3440.toInt())
+        p.color = 0xFF123027.toInt()
+        c.drawCircle(Wf * 0.5f, y + d * 34f, d * 24f, p)
+        text(c, "✓", Wf * 0.5f, y + d * 43f, d * 24f, 0xFF38D6A0.toInt(), Paint.Align.CENTER, true)
+        text(c, "خلصت «" + lessons[lessonIndex].title + "»", Wf * 0.5f, y + d * 82f, d * 18f, 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
+        val sub = if (lessonIndex + 1 < lessons.size) "جاهز للتمرين اللي بعده؟" else "خلّصت كل التمارين. جرّب الورشة."
+        text(c, sub, Wf * 0.5f, y + d * 106f, d * 13f, 0xFF8D99A8.toInt(), Paint.Align.CENTER)
+        doneButtons.clear()
+        val bw = cw - d * 36f
+        val bx = cx + d * 18f
+        var by = y + d * 124f
+        val labels = listOf(if (lessonIndex + 1 < lessons.size) "التمرين اللي بعده" else "افتح الورشة", "للرئيسية")
+        for ((i, label) in labels.withIndex()) {
+            card(c, bx, by, bw, d * 48f, d * 14f,
+                if (i == 0) 0xFFFF7A2F.toInt() else 0xFF1D2530.toInt(),
+                if (i == 0) 0xFFE05F16.toInt() else 0xFF151B23.toInt(), 0xFF2B3542.toInt())
+            text(c, label, bx + bw / 2f, by + d * 31f, d * 16f,
+                if (i == 0) 0xFF1A0D04.toInt() else 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
+            doneButtons.add(RectF(bx, by, bx + bw, by + d * 48f))
+            by += d * 56f
+        }
+    }
+
+    private val doneButtons = ArrayList<RectF>()
+
+    /* ================= اللمس ================= */
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val x = e.x; val y = e.y
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val idx = e.actionIndex
+                val id = e.getPointerId(idx)
+                val px = e.getX(idx); val py = e.getY(idx)
+                if (doneOpen) {
+                    for ((i, r) in doneButtons.withIndex()) {
+                        if (r.contains(px, py)) { onDoneButton(i); return true }
+                    }
+                    return true
+                }
+                if (paused && screen == Screen.RIDE) {
+                    for ((i, r) in pauseButtons.withIndex()) {
+                        if (r.contains(px, py)) { onPauseButton(i); return true }
+                    }
+                    return true
+                }
+                when (screen) {
+                    Screen.HOME -> {
+                        for ((i, r) in homeZones.withIndex()) {
+                            if (r.contains(px, py)) { onHomeButton(i); return true }
+                        }
+                    }
+                    Screen.LESSONS -> {
+                        if (lessonBack.contains(px, py)) { screen = Screen.HOME; return true }
+                        for ((i, r) in lessonZones.withIndex()) {
+                            if (r.contains(px, py)) { startLesson(i); return true }
+                        }
+                    }
+                    Screen.HELP -> {
+                        if (helpBack.contains(px, py)) { screen = Screen.HOME; return true }
+                    }
+                    Screen.GARAGE -> {
+                        if (garage.onTouch(px, py, W, H)) return true
+                        screen = Screen.HOME
+                        return true
+                    }
+                    Screen.RIDE -> {
+                        layoutRide()
+                        if (pauseZone.contains(px, py)) { paused = true; return true }
+                        if (clutchZone.contains(px, py)) { clutchPointer = id; clutch = 0f; return true }
+                        if (throttleZone.contains(px, py)) { throttlePointer = id; return true }
+                        if (brakeZone.contains(px, py)) { brakePointer = id; brakeTarget = 1f; return true }
+                        if (startZone.contains(px, py)) {
+                            startPointer = id
+                            bike.pressStart()
+                            return true
+                        }
+                        if (upZone.contains(px, py)) { bike.shiftUp(); return true }
+                        if (downZone.contains(px, py)) { bike.shiftDown(); return true }
+                        if (py > H * 0.12f && py < H * 0.62f) { steerPointer = id; steerStartX = px; steerActive = true; return true }
+                    }
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                for (i in 0 until e.pointerCount) {
+                    val id = e.getPointerId(i)
+                    val px = e.getX(i); val py = e.getY(i)
+                    if (id == clutchPointer) {
+                        val t = 1f - (py - clutchZone.top) / clutchZone.height()
+                        clutch = max(0f, min(1f, t))
+                    } else if (id == throttlePointer) {
+                        val t = 1f - (py - throttleZone.top) / throttleZone.height()
+                        throttle = max(0f, min(1f, t))
+                    } else if (id == steerPointer) {
+                        val dx = px - steerStartX
+                        lean = max(-1f, min(1f, -dx / (W * 0.18f)))
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+                val idx = e.actionIndex
+                val id = e.getPointerId(idx)
+                if (id == clutchPointer) clutchPointer = -1
+                if (id == throttlePointer) throttlePointer = -1
+                if (id == brakePointer) { brakePointer = -1; brakeTarget = 0f }
+                if (id == startPointer) { startPointer = -1; bike.releaseStart() }
+                if (id == steerPointer) { steerPointer = -1; steerActive = false }
+            }
+        }
+        return true
+    }
+
+    private fun onHomeButton(i: Int) {
+        when (i) {
+            0 -> screen = Screen.LESSONS
+            1 -> { garage.open(progress.fixed); screen = Screen.GARAGE }
+            2 -> startFree()
+            3 -> screen = Screen.HELP
+        }
+    }
+
+    private fun onPauseButton(i: Int) {
+        when (i) {
+            0 -> paused = false
+            1 -> { if (mode == 0) startLesson(lessonIndex) else startFree() }
+            2 -> { paused = false; screen = Screen.HOME }
+        }
+    }
+
+    private fun onDoneButton(i: Int) {
+        doneOpen = false
+        paused = false
+        if (i == 0) {
+            if (lessonIndex + 1 < lessons.size) startLesson(lessonIndex + 1)
+            else { garage.open(progress.fixed); screen = Screen.GARAGE }
+        } else {
+            screen = Screen.HOME
+        }
+    }
+
+    fun startLesson(i: Int) {
+        if (i > progress.unlocked) { showToast("خلّص اللي قبله الأول", 1, 2000); return }
+        mode = 0
+        lessonIndex = i
+        lessonDone = false
+        lessonHold = 0f
+        lessons[i].setup(bike)
+        clutch = lessons[i].startClutch
+        throttle = 0f
+        brake = 0f
+        brakeTarget = 0f
+        lean = 0f
+        paused = false
+        doneOpen = false
+        screen = Screen.RIDE
+        showToast(lessons[i].hint, 0, 3600)
+    }
+
+    fun startFree() {
+        mode = 1
+        bike.reset()
+        bike.engineOn = true
+        bike.rpm = 1450f
+        bike.gear = 1
+        clutch = 0f; throttle = 0f; brake = 0f; brakeTarget = 0f; lean = 0f
+        paused = false
+        doneOpen = false
+        screen = Screen.RIDE
+    }
+
+    fun showToast(msg: String, kind: Int, ms: Int) {
+        toast = msg
+        toastKind = kind
+        toastUntil = SystemClock.elapsedRealtime() + ms
+    }
+
+    fun goHome() { screen = Screen.HOME }
+
+    /** نقاط دخول للاختبار الآلي (سكرين شوتس) */
+    fun debugOpen(name: String) {
+        when (name) {
+            "lessons" -> screen = Screen.LESSONS
+            "help" -> screen = Screen.HELP
+            "garage" -> { garage.open(progress.fixed); screen = Screen.GARAGE }
+            "ride" -> startLesson(0)
+            "pull" -> startLesson(1)
+            "shift" -> startLesson(3)
+            "stop" -> startLesson(4)
+            "free" -> startFree()
+            "stall" -> { startLesson(1); clutch = 0f }
+            else -> screen = Screen.HOME
+        }
+    }
+
+    fun debugJob(id: String) { garage.openJobById(id) }
+
+    fun debugSpeed(kmh: Float) {
+        bike.speed = kmh / 3.6f
+        val g = if (bike.gear == 0) 2 else bike.gear
+        bike.rpm = min(9000f, max(1450f, bike.speed / Bike.WHEEL_C * 60f * Bike.RATIO[g]))
+    }
+
+    private fun dp(v: Float) = v * resources.displayMetrics.density
+}
