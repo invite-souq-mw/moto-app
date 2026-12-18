@@ -532,9 +532,9 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         text(c, Fmt.num(bike.dist.toInt()), Wf - d * 34f, Hf * 0.022f + d * 20f, d * 14f, 0xFFEEF2F7.toInt(), Paint.Align.CENTER)
         text(c, "م", Wf - d * 18f, Hf * 0.022f + d * 20f, d * 10f, 0xFF8D99A8.toInt(), Paint.Align.CENTER)
 
-        // مؤشر النمرة
-        p.color = Color.argb(200, 8, 12, 16)
-        rf.set(upZone.left + d * 8f, upZone.top + d * 4f, upZone.right - d * 8f, downZone.bottom - d * 4f)
+        // خلفية عصا الغيارات
+        p.color = Color.argb(120, 8, 12, 16)
+        rf.set(upZone.left + d * 8f, upZone.top - d * 50f, upZone.right - d * 8f, downZone.bottom + d * 4f)
         c.drawRoundRect(rf, d * 14f, d * 14f, p)
     }
 
@@ -601,7 +601,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         text(c, "▼", downZone.centerX(), downZone.centerY() + d * 6f, d * 17f, 0xFFDFE8F2.toInt(), Paint.Align.CENTER, true)
         // النمرة
         p.color = 0xFF0A0E13.toInt()
-        rf.set(upZone.left + d * 18f, upZone.bottom + d * 3f, downZone.right - d * 18f, downZone.top - d * 3f)
+        rf.set(upZone.left + d * 12f, upZone.top - d * 44f, upZone.right - d * 12f, upZone.top - d * 8f)
         c.drawRoundRect(rf, d * 10f, d * 10f, p)
         text(c, bike.gearLabel(), rf.centerX(), rf.centerY() + d * 7f, d * 19f,
             if (bike.gear == 0) 0xFF9FD0FF.toInt() else 0xFF9FE9C9.toInt(), Paint.Align.CENTER, true)
@@ -759,8 +759,8 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
                     Screen.RIDE -> {
                         layoutRide()
                         if (pauseZone.contains(px, py)) { paused = true; return true }
-                        if (clutchZone.contains(px, py)) { clutchPointer = id; clutch = 0f; return true }
-                        if (throttleZone.contains(px, py)) { throttlePointer = id; return true }
+                        if (clutchZone.contains(px, py)) { clutchPointer = id; clutch = max(0f, min(1f, 1f - (py - clutchZone.top) / clutchZone.height())); return true }
+                        if (throttleZone.contains(px, py)) { throttlePointer = id; throttle = max(0f, min(1f, 1f - (py - throttleZone.top) / throttleZone.height())); return true }
                         if (brakeZone.contains(px, py)) { brakePointer = id; brakeTarget = 1f; return true }
                         if (startZone.contains(px, py)) {
                             startPointer = id
