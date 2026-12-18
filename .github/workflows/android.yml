@@ -1,5 +1,8 @@
 name: Build Moto APK
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -60,6 +63,7 @@ jobs:
 
       - name: Publish release asset
         if: success()
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
