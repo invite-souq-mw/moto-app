@@ -21,9 +21,12 @@ import kotlin.math.sin
  */
 class Cockpit(private val density: Float) {
 
+    var cockpitBmp: android.graphics.Bitmap? = null
+
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val rf = RectF()
+    private val filterPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     private val hazeR = 198f; private val hazeG = 196f; private val hazeB = 186f
     private fun haze(cr: Float, cg: Float, cb: Float, f: Float): Int {
@@ -390,148 +393,47 @@ class Cockpit(private val density: Float) {
     /* ================= الموتوسيكل من فوق ================= */
     fun drawCockpit(c: Canvas, w: Int, h: Int, s: RideState) {
         val W = w.toFloat(); val H = h.toFloat()
-        val barY = H * 0.742f
-        val gripY = H * 0.752f
-        val gripW = W * 0.235f
-        val gripH = H * 0.043f
-
         c.save()
         c.translate(s.shakeX, s.shakeY)
 
-        // ظل عام
-        p.shader = LinearGradient(0f, H * 0.66f, 0f, H,
-            intArrayOf(Color.argb(0, 4, 6, 9), Color.argb(140, 4, 6, 9), Color.argb(235, 2, 3, 5)),
-            floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, H * 0.66f, W, H, p)
-        p.shader = null
-
-        // الخزان
-        val tankTop = H * 0.782f
-        path.reset()
-        path.moveTo(W * 0.10f, H * 1.01f)
-        path.quadTo(W * 0.15f, tankTop + H * 0.02f, W * 0.32f, tankTop)
-        path.lineTo(W * 0.68f, tankTop)
-        path.quadTo(W * 0.85f, tankTop + H * 0.02f, W * 0.90f, H * 1.01f)
-        path.close()
-        p.shader = LinearGradient(W * 0.2f, tankTop, W * 0.8f, H,
-            intArrayOf(0xFF1E242A.toInt(), 0xFF12171C.toInt(), 0xFF0A0D11.toInt(), 0xFF05070A.toInt()),
-            floatArrayOf(0f, 0.28f, 0.6f, 1f), Shader.TileMode.CLAMP)
-        c.drawPath(path, p)
-        c.save()
-        c.clipPath(path)
-        p.shader = LinearGradient(0f, tankTop, 0f, tankTop + H * 0.10f,
-            intArrayOf(Color.argb(30, 176, 196, 214), Color.argb(0, 150, 168, 186)),
+        // ظل أسفل الشاشة
+        p.shader = LinearGradient(0f, H * 0.80f, 0f, H,
+            intArrayOf(Color.argb(0, 4, 6, 9), Color.argb(140, 3, 4, 6)),
             floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, tankTop, W, tankTop + H * 0.12f, p)
-        p.shader = LinearGradient(W * 0.22f, tankTop, W * 0.62f, H,
-            intArrayOf(Color.argb(26, 190, 210, 230), Color.argb(0, 190, 210, 230)),
-            floatArrayOf(0f, 0.5f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, tankTop, W, H, p)
+        c.drawRect(0f, H * 0.80f, W, H, p)
         p.shader = null
-        c.restore()
-        p.style = Paint.Style.STROKE
-        p.color = Color.argb(76, 210, 225, 240)
-        p.strokeWidth = max(1f, H * 0.0016f)
-        c.drawLine(W * 0.32f, tankTop, W * 0.68f, tankTop, p)
-        p.style = Paint.Style.FILL
-        // غطا البنزين
-        val capY = tankTop + H * 0.026f
-        rf.set(W * 0.5f - W * 0.048f, capY - H * 0.0092f, W * 0.5f + W * 0.048f, capY + H * 0.0092f)
-        p.shader = LinearGradient(W * 0.45f, capY - H * 0.01f, W * 0.55f, capY + H * 0.01f,
-            intArrayOf(0xFF3C444C.toInt(), 0xFF141A1F.toInt(), 0xFF2A3138.toInt()),
-            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-        c.drawOval(rf, p)
-        p.shader = null
-        p.style = Paint.Style.STROKE
-        p.color = Color.argb(56, 200, 215, 230)
-        p.strokeWidth = 1.2f
-        c.drawOval(rf, p)
-        p.style = Paint.Style.FILL
 
-        // كابلات
-        p.style = Paint.Style.STROKE
-        p.color = Color.argb(230, 10, 12, 15)
-        p.strokeWidth = max(1.5f, H * 0.0026f)
-        path.reset()
-        path.moveTo(W * 0.24f, barY - H * 0.008f)
-        path.quadTo(W * 0.30f, barY + H * 0.03f, W * 0.40f, tankTop + H * 0.012f)
-        c.drawPath(path, p)
-        path.reset()
-        path.moveTo(W * 0.76f, barY - H * 0.008f)
-        path.quadTo(W * 0.70f, barY + H * 0.03f, W * 0.60f, tankTop + H * 0.012f)
-        c.drawPath(path, p)
-        p.style = Paint.Style.FILL
+        val bmp = cockpitBmp
+        if (bmp != null) {
+            val dstW = W * 1.22f
+            val dstH = dstW * bmp.height / bmp.width.toFloat()
+            val left = (W - dstW) / 2f
+            val top = H * 1.02f - dstH
+            rf.set(left, top, left + dstW, top + dstH)
+            c.drawBitmap(bmp, null, rf, filterPaint)
 
-        // المقود
-        chromeTube(c, floatArrayOf(
-            -W * 0.03f, barY + H * 0.010f,
-            W * 0.22f, barY + H * 0.006f,
-            W * 0.5f, barY - H * 0.003f,
-            W * 0.78f, barY + H * 0.006f,
-            W * 1.03f, barY + H * 0.010f
-        ), max(3f, H * 0.0135f))
-
-        // المقبضين
-        drawGrip(c, W * 0.115f, gripY, gripW, gripH, 0.05f, 1)
-        drawGrip(c, W * 0.885f, gripY, gripW, gripH, -0.05f, -1)
-
-        // الدبرياج والفرامل
-        val cl = min(1f, s.clutch)
-        val br = min(1f, s.brake)
-        chromeTube(c, floatArrayOf(
-            W * 0.015f, gripY - gripH * 0.52f,
-            W * 0.085f, gripY - gripH * (0.58f + cl * 0.26f),
-            W * 0.175f, gripY - gripH * (0.66f + cl * 0.18f)
-        ), max(2f, H * 0.0058f))
-        chromeTube(c, floatArrayOf(
-            W * 0.985f, gripY - gripH * 0.52f,
-            W * 0.915f, gripY - gripH * (0.58f + br * 0.26f),
-            W * 0.825f, gripY - gripH * (0.66f + br * 0.18f)
-        ), max(2f, H * 0.0058f))
-
-        // العدادات
-        val r1 = W * 0.082f
-        val r2 = W * 0.090f
-        drawDial(c, W * 0.400f, H * 0.648f, r1,
-            s.rpm / 10000f, 10, 2, arrayOf("٠", "٢", "٤", "٦", "٨", "١٠"), "لفة ×١٠٠٠", 0.90f)
-        drawDial(c, W * 0.600f, H * 0.648f, r2,
-            s.speedKmh / 140f, 14, 2, arrayOf("٠", "٢٠", "٤٠", "٦٠", "٨٠", "١٠٠", "١٢٠", "١٤٠"), "كم/س", 0f)
-
-        // لمبات + نمرة الغيار
-        val lx = W * 0.5f
-        val ly = H * 0.606f
-        p.color = if (s.gear == 0) Color.argb(242, 70, 240, 170) else Color.argb(242, 18, 34, 28)
-        c.drawCircle(lx - W * 0.026f, ly, W * 0.0105f, p)
-        p.color = if (s.engineOn) Color.argb(242, 40, 26, 18) else Color.argb(242, 255, 66, 44)
-        c.drawCircle(lx + W * 0.026f, ly, W * 0.0105f, p)
-        rf.set(lx - W * 0.026f, ly + H * 0.012f, lx + W * 0.026f, ly + H * 0.032f)
-        p.color = 0xFF07110D.toInt()
-        c.drawRoundRect(rf, H * 0.004f, H * 0.004f, p)
-        p.style = Paint.Style.STROKE
-        p.color = Color.argb(76, 120, 140, 150)
-        p.strokeWidth = 1f
-        c.drawRoundRect(rf, H * 0.004f, H * 0.004f, p)
-        p.style = Paint.Style.FILL
-        p.color = if (s.gear == 0) 0xFF5EF0B4.toInt() else 0xFFCFE9FF.toInt()
-        p.textSize = H * 0.0145f
-        p.textAlign = Paint.Align.CENTER
-        val gl = if (s.gear == 0) "N" else Fmt.num(s.gear)
-        c.drawText(gl, lx, ly + H * 0.0255f, p)
-
-        // المرايات
-        darkTube(c, floatArrayOf(
-            W * 0.150f, barY - H * 0.004f,
-            W * 0.125f, barY - H * 0.075f,
-            W * 0.100f, barY - H * 0.130f
-        ), max(2f, H * 0.0055f))
-        darkTube(c, floatArrayOf(
-            W * 0.850f, barY - H * 0.004f,
-            W * 0.875f, barY - H * 0.075f,
-            W * 0.900f, barY - H * 0.130f
-        ), max(2f, H * 0.0055f))
-        drawMirror(c, W * 0.098f, barY - H * 0.160f, W * 0.088f, H * 0.030f, 0.14f, s.travel)
-        drawMirror(c, W * 0.902f, barY - H * 0.160f, W * 0.088f, H * 0.030f, -0.14f, s.travel)
-
+            // شاشة العدادات (على شاشة الموتوسيكل نفسها في الصورة)
+            val sx = left + dstW * 0.545f
+            val sy = top + dstH * 0.115f
+            val sw = dstW * 0.125f
+            val sh = dstH * 0.085f
+            p.color = Color.argb(235, 6, 10, 14)
+            rf.set(sx - sw / 2f, sy - sh / 2f, sx + sw / 2f, sy + sh / 2f)
+            c.drawRoundRect(rf, sw * 0.12f, sw * 0.12f, p)
+            p.color = 0xFFBFE9FF.toInt()
+            p.textSize = sh * 0.62f
+            p.textAlign = Paint.Align.CENTER
+            p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+            c.drawText(Math.round(s.speedKmh).toString().let { Fmt.num(it.toInt()) }, sx, sy + sh * 0.18f, p)
+            // شريط اللفات
+            val bw2 = sw * 0.82f
+            val bx2 = sx - bw2 / 2f
+            val by2 = sy + sh * 0.42f
+            p.color = Color.argb(200, 20, 30, 36)
+            c.drawRect(bx2, by2, bx2 + bw2, by2 + sh * 0.14f, p)
+            p.color = if (s.rpm > 8200f) 0xFFFF5A3C.toInt() else 0xFF58E0A8.toInt()
+            c.drawRect(bx2, by2, bx2 + bw2 * min(1f, s.rpm / 10000f), by2 + sh * 0.14f, p)
+        }
         c.restore()
     }
 

@@ -150,6 +150,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             val b = BitmapFactory.decodeStream(context.assets.open("asphalt.jpg"))
             world.loadTexture(b)
             b.recycle()
+            cockpit.cockpitBmp = BitmapFactory.decodeStream(context.assets.open("cockpit.png"))
         } catch (e: Throwable) { }
     }
 
