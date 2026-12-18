@@ -146,7 +146,7 @@ class Cockpit(private val density: Float) {
                     p.color = haze(62f, 56f, 44f, fog * 0.94f)
                     path.reset()
                     path.moveTo(x, y)
-                    path.quadraticTo(x + s * 0.2f * it.side, y - th * 0.6f, x + s * 0.12f * it.side, y - th)
+                    path.quadTo(x + s * 0.2f * it.side, y - th * 0.6f, x + s * 0.12f * it.side, y - th)
                     c.drawPath(path, p)
                     val topX = x + s * 0.12f * it.side
                     val topY = y - th
@@ -156,7 +156,7 @@ class Cockpit(private val density: Float) {
                         val ang = (-Math.PI / 2 + (a - 4) * 0.30).toFloat()
                         path.reset()
                         path.moveTo(topX, topY)
-                        path.quadraticTo(
+                        path.quadTo(
                             topX + cos(ang) * th * 0.24f, topY + sin(ang) * th * 0.22f,
                             topX + cos(ang) * th * 0.46f, topY + sin(ang) * th * 0.26f + th * 0.13f
                         )
@@ -179,7 +179,7 @@ class Cockpit(private val density: Float) {
                         val ly = y - th * 1.02f
                         p.shader = RadialGradient(lx, ly, max(1f, s * 1.1f),
                             intArrayOf(Color.argb((110 * (1 - fog)).toInt(), 255, 214, 150), Color.argb(0, 255, 214, 150)),
-                            Shader.TileMode.CLAMP)
+                            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
                         c.drawCircle(lx, ly, s * 1.1f, p)
                         p.shader = null
                     }
@@ -413,9 +413,9 @@ class Cockpit(private val density: Float) {
         val tankTop = H * 0.782f
         path.reset()
         path.moveTo(W * 0.10f, H * 1.01f)
-        path.quadraticTo(W * 0.15f, tankTop + H * 0.02f, W * 0.32f, tankTop)
+        path.quadTo(W * 0.15f, tankTop + H * 0.02f, W * 0.32f, tankTop)
         path.lineTo(W * 0.68f, tankTop)
-        path.quadraticTo(W * 0.85f, tankTop + H * 0.02f, W * 0.90f, H * 1.01f)
+        path.quadTo(W * 0.85f, tankTop + H * 0.02f, W * 0.90f, H * 1.01f)
         path.close()
         p.shader = LinearGradient(W * 0.2f, tankTop, W * 0.8f, H,
             intArrayOf(0xFF1E242A.toInt(), 0xFF12171C.toInt(), 0xFF0A0D11.toInt(), 0xFF05070A.toInt()),
@@ -458,11 +458,11 @@ class Cockpit(private val density: Float) {
         p.strokeWidth = max(1.5f, H * 0.0026f)
         path.reset()
         path.moveTo(W * 0.24f, barY - H * 0.008f)
-        path.quadraticTo(W * 0.30f, barY + H * 0.03f, W * 0.40f, tankTop + H * 0.012f)
+        path.quadTo(W * 0.30f, barY + H * 0.03f, W * 0.40f, tankTop + H * 0.012f)
         c.drawPath(path, p)
         path.reset()
         path.moveTo(W * 0.76f, barY - H * 0.008f)
-        path.quadraticTo(W * 0.70f, barY + H * 0.03f, W * 0.60f, tankTop + H * 0.012f)
+        path.quadTo(W * 0.70f, barY + H * 0.03f, W * 0.60f, tankTop + H * 0.012f)
         c.drawPath(path, p)
         p.style = Paint.Style.FILL
 

@@ -104,7 +104,7 @@ class Garage(private val density: Float) {
         return floatArrayOf(s, w * 0.5f, h * 0.50f + s * 0.30f)
     }
 
-    private fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, align: Paint.Align, bold: Boolean = false) {
+    private fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, align: Paint.Align = Paint.Align.RIGHT, bold: Boolean = false) {
         p.color = color
         p.textSize = size
         p.textAlign = align
@@ -265,9 +265,9 @@ class Garage(private val density: Float) {
         // الخزان
         path.reset()
         path.moveTo(X(-0.05f), Y(0.66f))
-        path.quadraticTo(X(0.19f), Y(0.72f), X(0.44f), Y(0.64f))
+        path.quadTo(X(0.19f), Y(0.72f), X(0.44f), Y(0.64f))
         path.lineTo(X(0.40f), Y(0.80f))
-        path.quadraticTo(X(0.18f), Y(0.86f), X(-0.02f), Y(0.84f))
+        path.quadTo(X(0.18f), Y(0.86f), X(-0.02f), Y(0.84f))
         path.close()
         p.shader = LinearGradient(X(-0.05f), Y(0.84f), X(0.44f), Y(0.64f),
             intArrayOf(0xFF4A1518.toInt(), 0xFF8A2626.toInt(), 0xFFB03A30.toInt(), 0xFF3A1013.toInt()),
@@ -306,7 +306,7 @@ class Garage(private val density: Float) {
             floatArrayOf(0f, 0.35f, 0.6f, 1f), Shader.TileMode.CLAMP)
         path.reset()
         path.moveTo(X(-0.05f), Y(0.33f))
-        path.quadraticTo(X(-0.35f), Y(0.24f), X(-0.95f), Y(0.26f))
+        path.quadTo(X(-0.35f), Y(0.24f), X(-0.95f), Y(0.26f))
         c.drawPath(path, p)
         p.shader = null
         p.style = Paint.Style.FILL
@@ -329,7 +329,7 @@ class Garage(private val density: Float) {
         p.strokeWidth = max(3f, s * 0.05f)
         path.reset()
         path.moveTo(X(0.40f), Y(0.55f))
-        path.quadraticTo(X(0.65f), Y(0.62f), X(0.90f), Y(0.50f))
+        path.quadTo(X(0.65f), Y(0.62f), X(0.90f), Y(0.50f))
         c.drawPath(path, p)
 
         // الكشاف

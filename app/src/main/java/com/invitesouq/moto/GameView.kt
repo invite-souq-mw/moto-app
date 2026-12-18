@@ -193,7 +193,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
                 var c: Canvas? = null
                 try {
                     c = holder.lockCanvas()
-                    if (c != null) draw(c)
+                    if (c != null) render(c)
                 } catch (e: Throwable) {
                 } finally {
                     if (c != null) try { holder.unlockCanvasAndPost(c) } catch (e: Throwable) { }
@@ -266,7 +266,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
     private var doneOpen = false
 
     /* ================= الرسم ================= */
-    private fun draw(c: Canvas) {
+    private fun render(c: Canvas) {
         c.drawColor(Color.BLACK)
         when (screen) {
             Screen.HOME -> drawHome(c)
@@ -443,7 +443,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         val Wf = W.toFloat(); val Hf = H.toFloat()
         val focal = Hf * 0.78f
         val view = World.View(focal, Hf * 0.395f, 1.25f, bike.dist, bike.posX, bike.heading,
-            if (mode == 1) (sin(bike.dist * 0.0035) * 0.0016f) else 0f)
+            if (mode == 1) (Math.sin(bike.dist * 0.0035) * 0.0016f).toFloat() else 0f)
 
         // الطريق (سوفتوير)
         val b = bmp
