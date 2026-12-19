@@ -154,6 +154,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             cockpit.cockpitBmp = BitmapFactory.decodeStream(context.assets.open("cockpit.png"))
             cockpit.backdropBmp = BitmapFactory.decodeStream(context.assets.open("backdrop.jpg"))
             garage.garageBmp = BitmapFactory.decodeStream(context.assets.open("garage.jpg"))
+            audio.loadEngineLoop(context)
             menuBmp = BitmapFactory.decodeStream(context.assets.open("menu.jpg"))
             val bl = ArrayList<Bitmap>()
             for (i in 1..4) bl.add(BitmapFactory.decodeStream(context.assets.open("bld$i.jpg")))

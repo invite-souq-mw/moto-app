@@ -1,6 +1,9 @@
 package com.invitesouq.moto
 
+import android.content.Context
 import android.media.AudioFormat
+import android.media.SoundPool
+import java.io.File
 import android.media.AudioManager
 import android.media.AudioTrack
 import kotlin.concurrent.thread
@@ -13,8 +16,8 @@ import kotlin.math.tanh
 import kotlin.random.Random
 
 /**
- * صوت الموتور متولّد من الصفر بـ AudioTrack (مفيش أي ملفات صوت).
- * موجة الموتور بتتغير مع اللفات والبنزين، وفيه مارش وهوا وسرعة وخبطات الغيار.
+ * صوت الموتور: تسجيل حقيقي لموتوسيكل (Yamaha RX-100، CC BY-SA 4.0) بيلف في لوب
+ * وسرعته بتتغير مع اللفات، وفوقه المارش والخبطات المتولّدة بـ AudioTrack.
  */
 class AudioEngine {
 
@@ -41,6 +44,55 @@ class AudioEngine {
     private var fxFreq = 90f
     private var lastPhase = 0f
 
+    private var pool: SoundPool? = null
+    private var loopId = 0
+    private var loopStream = 0
+    private var loopReady = false
+    private var loopPlaying = false
+    private var synthMix = 1f
+
+    /** يحمّل تسجيل الموتور الحقيقي من assets (مرة واحدة) */
+    fun loadEngineLoop(ctx: Context) {
+        if (pool != null) return
+        try {
+            val f = File(ctx.cacheDir, "engine.ogg")
+            if (!f.exists() || f.length() < 1000L) {
+                ctx.assets.open("engine.ogg").use { input ->
+                    f.outputStream().use { out -> input.copyTo(out) }
+                }
+            }
+            val sp = SoundPool(2, android.media.AudioManager.STREAM_MUSIC, 0)
+            sp.setOnLoadCompleteListener { _, _, status ->
+                if (status == 0) { loopReady = true; synthMix = 0f }
+            }
+            loopId = sp.load(f.absolutePath, 1)
+            pool = sp
+        } catch (e: Throwable) {
+            pool = null
+            loopReady = false
+            synthMix = 1f
+        }
+    }
+
+    private fun updateLoop() {
+        val sp = pool ?: return
+        if (!loopReady) return
+        if (engineOn && !muted) {
+            val rate = (0.55f + min(1f, rpm / 9000f) * 1.15f).coerceIn(0.5f, 2.0f)
+            val vol = (0.30f + throttle * 0.55f + min(0.15f, rpm / 40000f)).coerceIn(0f, 1f)
+            if (!loopPlaying) {
+                loopStream = sp.play(loopId, vol, vol, 1, -1, rate)
+                loopPlaying = true
+            } else {
+                sp.setRate(loopStream, rate)
+                sp.setVolume(loopStream, vol, vol)
+            }
+        } else if (loopPlaying) {
+            sp.stop(loopStream)
+            loopPlaying = false
+        }
+    }
+
     fun start() {
         if (running) return
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -63,6 +115,7 @@ class AudioEngine {
             val n = 1024
             val buf = ShortArray(n)
             while (running) {
+                try { updateLoop() } catch (e: Throwable) { }
                 fill(buf, n)
                 try { track?.write(buf, 0, n) } catch (e: Throwable) { }
             }
@@ -71,6 +124,8 @@ class AudioEngine {
 
     fun stop() {
         running = false
+        try { pool?.autoPause() } catch (e: Throwable) { }
+        loopPlaying = false
         try { worker?.join(300) } catch (e: Throwable) { }
         try { track?.stop(); track?.release() } catch (e: Throwable) { }
         track = null
@@ -92,7 +147,7 @@ class AudioEngine {
         val thr = throttle
         val sp = speed
         val firing = max(2f, rpm / 120f)
-        val amp = eng * (0.30f + thr * 0.45f + min(0.2f, rpm / 30000f))
+        val amp = eng * (0.30f + thr * 0.45f + min(0.2f, rpm / 30000f)) * synthMix
         val fc = 260f + rpm * 0.10f + thr * 900f
         val k = (1.0 - exp(-2.0 * PI * fc / sr)).toFloat()
         val crankAmp = if (cranking) 0.16f else 0f
