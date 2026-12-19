@@ -444,9 +444,9 @@ class Cockpit(private val density: Float) {
     /** عمارة حقيقية على جنبين الطريق */
     private fun drawStreet(c: Canvas, w: Int, h: Int, v: World.View, travel: Float) {
         if (bldBmps.isEmpty()) return
-        val seg = 7.5f
+        val seg = 11.0f
         val lat = 8.2f
-        val baseH = 10.0f
+        val baseH = 15.0f
         val span = seg * 30f
         for (k in 30 downTo 0) {
             val z0 = 5.0f + k * seg - (travel % span)
@@ -460,7 +460,7 @@ class Cockpit(private val density: Float) {
                 val p1 = World.project(side * lat, z1, v, w, h) ?: continue
                 val s0 = v.focal / zz0
                 val s1 = v.focal / z1
-                val hh = baseH * (0.80f + 0.50f * (((k * 37) % 11) / 11f))
+                val hh = baseH * (0.85f + 0.45f * (((k * 37) % 11) / 11f))
                 val nx = p0[0]; val ny = p0[1]
                 val fx = p1[0]; val fy = p1[1]
                 val nty = ny - hh * s0
@@ -524,7 +524,7 @@ class Cockpit(private val density: Float) {
         // سما: تدرّج من لون أعلى الصورة الحقيقية لحد لون الضباب عند المدينة
         p.shader = LinearGradient(0f, 0f, 0f, hz,
             intArrayOf(skyTop, skyHorizon, skyHorizon),
-            floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP)
+            floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), hz + 2f, p)
         p.shader = null
         if (bmp != null) {
@@ -550,6 +550,15 @@ class Cockpit(private val density: Float) {
         c.restore()
         drawStreet(c, w, h, v, travel)
         drawPoles(c, w, h, v, travel)
+        // يدوّب لقاء الطريق بالمدينة البعيدة
+        val blendTop = hz - h * 0.035f
+        val blendBot = hz + h * 0.085f
+        p.shader = LinearGradient(0f, blendTop, 0f, blendBot,
+            intArrayOf(Color.argb(0, 138, 124, 108), Color.argb(215, 138, 124, 108),
+                Color.argb(120, 140, 126, 110), Color.argb(0, 143, 129, 112)),
+            floatArrayOf(0f, 0.35f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, blendTop, w.toFloat(), blendBot, p)
+        p.shader = null
     }
 
     class RideState {

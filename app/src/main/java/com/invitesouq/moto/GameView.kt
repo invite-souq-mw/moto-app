@@ -165,7 +165,10 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
                     val cc = bd.getPixel(px, py)
                     rr += (cc shr 16 and 0xFF); gg += (cc shr 8 and 0xFF); bb += (cc and 0xFF); nn++
                 }
-                if (nn > 0) cockpit.skyTop = android.graphics.Color.rgb(rr / nn, gg / nn, bb / nn)
+                if (nn > 0) cockpit.skyTop = android.graphics.Color.rgb(
+                    (rr / nn * 0.45f + 150 * 0.55f).toInt(),
+                    (gg / nn * 0.45f + 148 * 0.55f).toInt(),
+                    (bb / nn * 0.45f + 150 * 0.55f).toInt())
             }
         } catch (e: Throwable) { }
     }
