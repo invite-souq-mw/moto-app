@@ -239,6 +239,11 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         if (!steerActive) lean *= max(0f, 1f - dt * 4.5f)
 
         bike.update(dt, throttle, clutch, brake, lean)
+        if (dbgKmh > 0f) {
+            bike.speed = dbgKmh / 3.6f
+            bike.engineOn = true
+            if (bike.gear == 0) bike.gear = 2
+        }
         audio.rpm = bike.rpm
         audio.throttle = throttle
         audio.speed = bike.speed
@@ -532,13 +537,13 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         speedoLastMs = timeMs
         speedoSmooth += (bike.kmh() - speedoSmooth) * min(1f, dt * 9f)
 
-        val r = Wf * 0.185f
+        val r = Wf * 0.208f
         val cx = Wf * 0.5f
-        val cy = Hf * 0.585f
+        val cy = Hf * 0.578f
         val maxKmh = 140f
 
         // قرص
-        p.color = Color.argb(168, 6, 10, 14)
+        p.color = 0xFF0B1118.toInt()
         c.drawCircle(cx, cy, r, p)
         p.shader = RadialGradient(cx, cy - r * 0.35f, max(1f, r * 1.15f),
             intArrayOf(Color.argb(40, 150, 175, 200), Color.argb(0, 0, 0, 0)),
@@ -600,12 +605,12 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         c.drawCircle(cx, cy, d * 3f, p)
 
         // الرقم الكبير
-        text(c, Fmt.num(speedoSmooth.toInt()), cx, cy + r * 0.10f, r * 0.60f, 0xFFF4F8FC.toInt(), Paint.Align.CENTER, true)
-        text(c, "كم/س", cx, cy + r * 0.30f, r * 0.17f, Color.argb(220, 170, 190, 210), Paint.Align.CENTER)
+        text(c, Fmt.num(speedoSmooth.toInt()), cx, cy + r * 0.52f, r * 0.52f, 0xFFF4F8FC.toInt(), Paint.Align.CENTER, true)
+        text(c, "كم/س", cx, cy + r * 0.73f, r * 0.15f, Color.argb(220, 170, 190, 210), Paint.Align.CENTER)
 
         // الغيار
-        val gx = cx + r * 0.62f
-        val gy = cy + r * 0.55f
+        val gx = cx + r * 0.58f
+        val gy = cy + r * 0.60f
         rf.set(gx - r * 0.19f, gy - r * 0.15f, gx + r * 0.19f, gy + r * 0.15f)
         p.color = Color.argb(230, 10, 16, 22)
         c.drawRoundRect(rf, d * 8f, d * 8f, p)
@@ -703,7 +708,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             p.strokeCap = Paint.Cap.BUTT
             p.style = Paint.Style.FILL
         }
-        if (clutchPointer >= 0) text(c, "دبرياج", cgx + Wf * 0.02f, cgy + Hf * 0.062f, d * 11f,
+        if (clutchPointer >= 0) text(c, "دبرياج", Wf * 0.20f, cgy + Hf * 0.062f, d * 11f,
             Color.argb(220, 255, 200, 160), Paint.Align.CENTER, true)
 
         // ===== البنزين: المقبض يمين =====
@@ -720,7 +725,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             p.strokeCap = Paint.Cap.BUTT
             p.style = Paint.Style.FILL
         }
-        if (throttlePointer >= 0) text(c, "بنزين", tgx - Wf * 0.05f, tgy + Hf * 0.075f, d * 11f,
+        if (throttlePointer >= 0) text(c, "بنزين", Wf * 0.855f, tgy + Hf * 0.075f, d * 11f,
             Color.argb(220, 180, 255, 220), Paint.Align.CENTER, true)
 
         // ===== الفرامل: رافعة يمين =====
@@ -737,7 +742,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             p.strokeCap = Paint.Cap.BUTT
             p.style = Paint.Style.FILL
         }
-        if (brakePointer >= 0) text(c, "فرامل", bgx, bgy + Hf * 0.05f, d * 11f,
+        if (brakePointer >= 0) text(c, "فرامل", Wf * 0.855f, bgy + Hf * 0.05f, d * 11f,
             Color.argb(220, 255, 190, 175), Paint.Align.CENTER, true)
 
         // ===== زرار المارش =====
@@ -1081,7 +1086,10 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         if (n > progress.unlocked) { progress.unlocked = min(lessons.size, n); saveProgress() }
     }
 
+    private var dbgKmh = 0f
+
     fun debugSpeed(kmh: Float) {
+        dbgKmh = kmh
         bike.speed = kmh / 3.6f
         val g = if (bike.gear == 0) 2 else bike.gear
         bike.rpm = min(9000f, max(1450f, bike.speed / Bike.WHEEL_C * 60f * Bike.RATIO[g]))
