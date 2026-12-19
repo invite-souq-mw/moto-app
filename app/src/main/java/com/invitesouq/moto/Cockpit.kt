@@ -540,12 +540,7 @@ class Cockpit(private val density: Float) {
                 c.drawBitmap(bmp, null, rf, filterPaint)
                 x += drawW - 2f
             }
-            // ندوب سما الصورة في التدرّج عشان مفيش خط فاصل
-            p.shader = LinearGradient(0f, topY, 0f, topY + drawH * 0.85f,
-                intArrayOf(skyHorizon, Color.argb(150, 150, 147, 145), Color.argb(0, 150, 147, 145)),
-                floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
-            c.drawRect(0f, topY, w.toFloat(), topY + drawH * 0.85f, p)
-            p.shader = null
+            // الصورة فيها المدينة بس، فالسما فوقها تدرّج نضيف
         }
         c.restore()
         drawStreet(c, w, h, v, travel)
