@@ -38,6 +38,7 @@ run garage "--es job spark" 09-garage-job.png
 run help "" 10-help.png
 run lesson5 "--ei unlock 5" 11-lesson5.png
 runq free "--ei kmh 55" 12-street.png 4
+runq free "--ei kmh 35 --ei press 1" 13-controls.png 4
 
 echo "--- crashes ---"
 adb logcat -d | grep -iE "FATAL EXCEPTION|AndroidRuntime.*(Error|Exception)" | tail -20 || true
