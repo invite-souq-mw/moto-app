@@ -537,9 +537,9 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         speedoLastMs = timeMs
         speedoSmooth += (bike.kmh() - speedoSmooth) * min(1f, dt * 9f)
 
-        val r = Wf * 0.208f
+        val r = Wf * 0.195f
         val cx = Wf * 0.5f
-        val cy = Hf * 0.578f
+        val cy = Hf * 0.556f
         val maxKmh = 140f
 
         // قرص
@@ -689,6 +689,20 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         c.restore()
     }
 
+    /** اسم القطعة في كبسولة صغيرة جوه الشاشة */
+    private fun pill(c: Canvas, s: String, cx: Float, y: Float, color: Int) {
+        val d = resources.displayMetrics.density
+        p.textSize = d * 11f
+        p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        val tw = p.measureText(s)
+        val wpx = tw + d * 16f
+        val x0 = min(max(cx - wpx / 2f, d * 6f), W - d * 6f - wpx)
+        rf.set(x0, y - d * 14f, x0 + wpx, y + d * 6f)
+        p.color = Color.argb(184, 10, 14, 20)
+        c.drawRoundRect(rf, d * 10f, d * 10f, p)
+        text(c, s, x0 + wpx / 2f, y, d * 11f, color, Paint.Align.CENTER, true)
+    }
+
     private fun drawControls(c: Canvas) {
         val d = resources.displayMetrics.density
         val Wf = W.toFloat(); val Hf = H.toFloat()
@@ -696,54 +710,20 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         // ===== الدبرياج: ذراع شمال =====
         val cgx = Wf * 0.085f
         val cgy = Hf * 0.705f
-        partGlow(c, cgx, cgy, Wf * 0.16f, Hf * 0.075f, 0xFFFF7A2F.toInt(), if (clutchPointer >= 0) 1f else 0f)
-        if (clutch > 0.02f) {
-            // الذراع بتتشد لجوه: خط فاتح مائل بيتحرك مع الشد
-            p.style = Paint.Style.STROKE
-            p.strokeCap = Paint.Cap.ROUND
-            p.strokeWidth = d * 3.4f
-            p.color = Color.argb((40 + 150 * clutch).toInt(), 255, 210, 170)
-            c.drawLine(cgx - Wf * 0.02f, cgy - Hf * 0.048f + Hf * 0.012f * clutch,
-                cgx + Wf * 0.115f, cgy - Hf * 0.030f + Hf * 0.018f * clutch, p)
-            p.strokeCap = Paint.Cap.BUTT
-            p.style = Paint.Style.FILL
-        }
-        if (clutchPointer >= 0) text(c, "دبرياج", Wf * 0.20f, cgy + Hf * 0.062f, d * 11f,
-            Color.argb(220, 255, 200, 160), Paint.Align.CENTER, true)
+        partGlow(c, cgx, cgy, Wf * 0.115f, Hf * 0.062f, 0xFFFF7A2F.toInt(), if (clutchPointer >= 0) 1f else 0f)
+        if (clutchPointer >= 0) pill(c, "دبرياج", Wf * 0.155f, cgy + Hf * 0.075f, Color.argb(240, 255, 176, 128))
 
         // ===== البنزين: المقبض يمين =====
         val tgx = Wf * 0.945f
         val tgy = Hf * 0.745f
-        partGlow(c, tgx, tgy, Wf * 0.11f, Hf * 0.085f, 0xFF38D6A0.toInt(), if (throttlePointer >= 0) 1f else 0f)
-        if (throttle > 0.02f) {
-            p.style = Paint.Style.STROKE
-            p.strokeCap = Paint.Cap.ROUND
-            p.strokeWidth = d * 3f
-            p.color = Color.argb((40 + 140 * throttle).toInt(), 190, 255, 225)
-            val arc = RectF(tgx - Wf * 0.055f, tgy - Hf * 0.038f, tgx + Wf * 0.055f, tgy + Hf * 0.038f)
-            c.drawArc(arc, 200f, 140f * throttle, false, p)
-            p.strokeCap = Paint.Cap.BUTT
-            p.style = Paint.Style.FILL
-        }
-        if (throttlePointer >= 0) text(c, "بنزين", Wf * 0.855f, tgy + Hf * 0.075f, d * 11f,
-            Color.argb(220, 180, 255, 220), Paint.Align.CENTER, true)
+        partGlow(c, tgx, tgy, Wf * 0.085f, Hf * 0.058f, 0xFF38D6A0.toInt(), if (throttlePointer >= 0) 1f else 0f)
+        if (throttlePointer >= 0) pill(c, "بنزين", Wf - d * 46f, tgy + Hf * 0.072f, Color.argb(240, 150, 240, 200))
 
         // ===== الفرامل: رافعة يمين =====
         val bgx = Wf * 0.88f
         val bgy = Hf * 0.585f
-        partGlow(c, bgx, bgy, Wf * 0.15f, Hf * 0.055f, 0xFFFF5A3C.toInt(), if (brakePointer >= 0) 1f else 0f)
-        if (brake > 0.02f) {
-            p.style = Paint.Style.STROKE
-            p.strokeCap = Paint.Cap.ROUND
-            p.strokeWidth = d * 3.4f
-            p.color = Color.argb((50 + 150 * brake).toInt(), 255, 190, 175)
-            c.drawLine(bgx - Wf * 0.10f, bgy - Hf * 0.016f + Hf * 0.010f * brake,
-                bgx + Wf * 0.02f, bgy + Hf * 0.006f + Hf * 0.012f * brake, p)
-            p.strokeCap = Paint.Cap.BUTT
-            p.style = Paint.Style.FILL
-        }
-        if (brakePointer >= 0) text(c, "فرامل", Wf * 0.855f, bgy + Hf * 0.05f, d * 11f,
-            Color.argb(220, 255, 190, 175), Paint.Align.CENTER, true)
+        partGlow(c, bgx, bgy, Wf * 0.105f, Hf * 0.045f, 0xFFFF5A3C.toInt(), if (brakePointer >= 0) 1f else 0f)
+        if (brakePointer >= 0) pill(c, "فرامل", Wf - d * 46f, bgy - Hf * 0.048f, Color.argb(240, 255, 160, 140))
 
         // ===== زرار المارش =====
         val sxc = startZone.centerX()
