@@ -28,14 +28,16 @@ shot 01-home.png
 adb shell pidof $PKG
 
 run lessons "" 02-lessons.png
-run ride "--ei unlock 5" 03-ride.png
-run pull "--ei unlock 5" 04-pull.png
-runq stall "--ei unlock 5" 05-stall.png 3
+run lesson1 "--ei unlock 5" 03-lesson1.png
+run lesson2 "--ei unlock 5" 04-lesson2.png
+runq lesson3 "--ei unlock 5" 05-lesson3.png 3
 run free "--ei kmh 42" 06-free.png
-run shift "--ei unlock 5" 07-shift.png
+run lesson4 "--ei unlock 5" 07-lesson4.png
 run garage "" 08-garage.png
 run garage "--es job spark" 09-garage-job.png
 run help "" 10-help.png
+run lesson5 "--ei unlock 5" 11-lesson5.png
+runq free "--ei kmh 55" 12-street.png 4
 
 echo "--- crashes ---"
 adb logcat -d | grep -iE "FATAL EXCEPTION|AndroidRuntime.*(Error|Exception)" | tail -20 || true

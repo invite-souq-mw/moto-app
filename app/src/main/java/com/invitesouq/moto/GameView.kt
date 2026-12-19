@@ -42,6 +42,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
     private var pix = IntArray(0)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val filter = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var menuBmp: Bitmap? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rf = RectF()
 
@@ -153,6 +154,10 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             cockpit.cockpitBmp = BitmapFactory.decodeStream(context.assets.open("cockpit.png"))
             cockpit.backdropBmp = BitmapFactory.decodeStream(context.assets.open("backdrop.jpg"))
             garage.garageBmp = BitmapFactory.decodeStream(context.assets.open("garage.jpg"))
+            menuBmp = BitmapFactory.decodeStream(context.assets.open("menu.jpg"))
+            val bl = ArrayList<Bitmap>()
+            for (i in 1..4) bl.add(BitmapFactory.decodeStream(context.assets.open("bld$i.jpg")))
+            cockpit.bldBmps = bl
             cockpit.backdropBmp?.let { bd ->
                 var rr = 0; var gg = 0; var bb = 0; var nn = 0
                 for (px in 0 until bd.width step 17) for (py in 0 until max(1, bd.height / 40) step 2) {
@@ -315,13 +320,27 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
         }
     }
 
-    private fun drawHome(c: Canvas) {
+    /** خلفية صورة حقيقية للقوائم */
+    private fun menuBg(c: Canvas, scrim: Int) {
         val Wf = W.toFloat(); val Hf = H.toFloat()
+        val b = menuBmp
+        if (b == null) { c.drawColor(0xFF080A0D.toInt()); return }
+        val sc = max(Wf / b.width, Hf / b.height)
+        val dw = b.width * sc; val dh = b.height * sc
+        rf.set((Wf - dw) / 2f, (Hf - dh) / 2f, (Wf + dw) / 2f, (Hf + dh) / 2f)
+        c.drawBitmap(b, null, rf, filter)
+        p.color = Color.argb(scrim, 6, 9, 13)
+        c.drawRect(0f, 0f, Wf, Hf, p)
         p.shader = LinearGradient(0f, 0f, 0f, Hf,
-            intArrayOf(0xFF1B2735.toInt(), 0xFF0A0D12.toInt(), 0xFF080A0D.toInt()),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(Color.argb(60, 6, 9, 13), Color.argb(150, 6, 9, 13), Color.argb(215, 6, 9, 13)),
+            floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, Wf, Hf, p)
         p.shader = null
+    }
+
+    private fun drawHome(c: Canvas) {
+        val Wf = W.toFloat(); val Hf = H.toFloat()
+        menuBg(c, 110)
 
         text(c, "أسطى المكن", Wf - dp(18f), Hf * 0.13f, dp(30f), 0xFFEEF2F7.toInt(), Paint.Align.RIGHT, true)
         text(c, "موتوسيكل ١٢٥ — سواقة وورشة", Wf - dp(18f), Hf * 0.13f + dp(24f), dp(14f), 0xFF8D99A8.toInt())
@@ -360,7 +379,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
 
     private fun drawLessons(c: Canvas) {
         val Wf = W.toFloat(); val Hf = H.toFloat()
-        c.drawColor(0xFF080A0D.toInt())
+        menuBg(c, 165)
         text(c, "‹ رجوع", dp(14f), Hf * 0.075f, dp(15f), 0xFF8D99A8.toInt(), Paint.Align.LEFT)
         lessonBack.set(dp(6f), Hf * 0.045f, dp(90f), Hf * 0.09f)
         text(c, "التمرين", Wf * 0.5f, Hf * 0.075f, dp(19f), 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
@@ -393,7 +412,7 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
 
     private fun drawHelp(c: Canvas) {
         val Wf = W.toFloat(); val Hf = H.toFloat()
-        c.drawColor(0xFF080A0D.toInt())
+        menuBg(c, 175)
         text(c, "‹ رجوع", dp(14f), Hf * 0.075f, dp(15f), 0xFF8D99A8.toInt(), Paint.Align.LEFT)
         helpBack.set(dp(6f), Hf * 0.045f, dp(90f), Hf * 0.09f)
         text(c, "إزاي ألعب", Wf * 0.5f, Hf * 0.075f, dp(19f), 0xFFEEF2F7.toInt(), Paint.Align.CENTER, true)
@@ -893,6 +912,11 @@ class GameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
             "stop" -> startLesson(4)
             "free" -> startFree()
             "stall" -> { startLesson(1); clutch = 0f }
+            "lesson1" -> startLesson(0)
+            "lesson2" -> startLesson(1)
+            "lesson3" -> startLesson(2)
+            "lesson4" -> startLesson(3)
+            "lesson5" -> startLesson(4)
             else -> screen = Screen.HOME
         }
     }
