@@ -444,16 +444,15 @@ class Cockpit(private val density: Float) {
     /** عمارة حقيقية على جنبين الطريق */
     private fun drawStreet(c: Canvas, w: Int, h: Int, v: World.View, travel: Float) {
         if (bldBmps.isEmpty()) return
-        val seg = 8.5f
-        val step = seg + 0.8f
-        val lat = 8.6f
-        val baseH = 8.0f
-        val span = step * 30f
+        val seg = 7.5f
+        val lat = 8.2f
+        val baseH = 10.0f
+        val span = seg * 30f
         for (k in 30 downTo 0) {
-            val z0 = 4.5f + k * step - (travel % span)
+            val z0 = 5.0f + k * seg - (travel % span)
             val z1 = z0 + seg
-            if (z1 < 3.4f) continue
-            val zz0 = if (z0 < 3.4f) 3.4f else z0
+            if (z1 < 3.6f) continue
+            val zz0 = if (z0 < 3.6f) 3.6f else z0
             for (side in intArrayOf(-1, 1)) {
                 val idx = ((k * 5 + (if (side < 0) 0 else 2)) % bldBmps.size)
                 val bmp = bldBmps[idx]
@@ -461,7 +460,7 @@ class Cockpit(private val density: Float) {
                 val p1 = World.project(side * lat, z1, v, w, h) ?: continue
                 val s0 = v.focal / zz0
                 val s1 = v.focal / z1
-                val hh = baseH * (0.85f + 0.45f * (((k * 37) % 11) / 11f))
+                val hh = baseH * (0.80f + 0.50f * (((k * 37) % 11) / 11f))
                 val nx = p0[0]; val ny = p0[1]
                 val fx = p1[0]; val fy = p1[1]
                 val nty = ny - hh * s0
@@ -483,8 +482,11 @@ class Cockpit(private val density: Float) {
                 bsrc[6] = 0f; bsrc[7] = bmp.height.toFloat()
                 bmtx.reset()
                 if (!bmtx.setPolyToPoly(bsrc, 0, bdst, 0, 4)) continue
-                val fogF = min(0.90f, 1f - Math.exp((-zz0 * 0.0062f).toDouble()).toFloat())
-                filterPaint.alpha = (255f * (1f - fogF)).toInt().coerceIn(0, 255)
+                val a = if (zz0 < 45f) 1f else {
+                    val t = min(1f, (zz0 - 45f) / 180f)
+                    1f - t * 0.55f
+                }
+                filterPaint.alpha = (255f * a).toInt().coerceIn(0, 255)
                 c.drawBitmap(bmp, bmtx, filterPaint)
                 filterPaint.alpha = 255
             }
